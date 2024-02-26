@@ -1,0 +1,6 @@
+---
+uc run --output-retval ../tests/suites/run/19-basic-pointer.uc
+---
+42
+
+exit: 0

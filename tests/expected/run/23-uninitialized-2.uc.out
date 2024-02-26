@@ -1,0 +1,9 @@
+---
+uc run --output-retval ../tests/suites/run/23-uninitialized-2.uc
+---
+../tests/suites/run/23-uninitialized-2.uc:[3:5]: execution error: Uninitialized variable
+     *x = 1;
+      ^
+
+
+exit: 1

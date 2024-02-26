@@ -1,0 +1,8 @@
+---
+uc run ../tests/suites/run/cli-test-1.uc --output-retval 22 20
+---
+22
+20
+42
+
+exit: 0

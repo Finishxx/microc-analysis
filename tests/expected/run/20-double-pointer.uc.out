@@ -1,0 +1,6 @@
+---
+uc run --output-retval ../tests/suites/run/20-double-pointer.uc
+---
+42
+
+exit: 0

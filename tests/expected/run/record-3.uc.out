@@ -1,0 +1,6 @@
+---
+uc run ../tests/suites/run/record-3.uc
+---
+4
+
+exit: 0

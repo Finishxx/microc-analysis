@@ -1,0 +1,6 @@
+---
+uc run --output-retval ../tests/suites/run/29-indirect-field-assign.uc
+---
+42
+
+exit: 0

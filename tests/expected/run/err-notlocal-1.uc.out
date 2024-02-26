@@ -1,0 +1,9 @@
+---
+uc run ../tests/suites/run/err-notlocal-1.uc
+---
+../tests/suites/run/err-notlocal-1.uc:[8:5]: semantic error: identifier 'n' not declared
+      n=10; // error: identifier not declared
+      ^
+
+
+exit: 1

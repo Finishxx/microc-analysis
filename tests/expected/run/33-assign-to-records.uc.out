@@ -1,0 +1,6 @@
+---
+uc run --output-retval ../tests/suites/run/33-assign-to-records.uc
+---
+4
+
+exit: 0

@@ -1,0 +1,6 @@
+---
+uc run --output-retval ../tests/suites/run/08-basic-recursion.uc
+---
+120
+
+exit: 0

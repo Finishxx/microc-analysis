@@ -1,0 +1,9 @@
+---
+uc run ../tests/suites/run/err-doubledecl-2.uc
+---
+../tests/suites/run/err-doubledecl-2.uc:[2:7]: semantic error: identifier 'x' already declared ([1:3])
+    var x, z; // error: identifier already declared
+        ^
+
+
+exit: 1

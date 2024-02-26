@@ -1,0 +1,9 @@
+---
+uc run ../tests/suites/run/err-record-1.uc
+---
+../tests/suites/run/err-record-1.uc:[5:19]: execution error: Nested records are not supported, use pointers
+      n = alloc {c: k, d: 4}; // error: nested records are not allowed
+                    ^
+
+
+exit: 1

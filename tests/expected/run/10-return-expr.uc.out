@@ -1,0 +1,6 @@
+---
+uc run --output-retval ../tests/suites/run/10-return-expr.uc
+---
+42
+
+exit: 0

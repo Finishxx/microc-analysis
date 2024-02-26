@@ -1,0 +1,6 @@
+---
+uc run --output-retval ../tests/suites/run/11-return-comparison.uc
+---
+1
+
+exit: 0

@@ -1,0 +1,8 @@
+---
+uc run --output-retval ../tests/suites/run/34-records-copy-1.uc
+---
+1
+2
+0
+
+exit: 0

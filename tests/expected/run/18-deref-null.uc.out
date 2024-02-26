@@ -1,0 +1,9 @@
+---
+uc run --output-retval ../tests/suites/run/18-deref-null.uc
+---
+../tests/suites/run/18-deref-null.uc:[4:4]: execution error: Null-pointer pointer dereference
+     *x = 42;
+     ^
+
+
+exit: 1

@@ -1,0 +1,9 @@
+---
+uc run --output-retval ../tests/suites/run/27-non-pointer-access.uc
+---
+../tests/suites/run/27-non-pointer-access.uc:[4:6]: execution error: Non-pointer (1) pointer dereference
+     (*r).x = 41;
+       ^
+
+
+exit: 1

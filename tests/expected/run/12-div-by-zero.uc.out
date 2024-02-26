@@ -1,0 +1,9 @@
+---
+uc run --output-retval ../tests/suites/run/12-div-by-zero.uc
+---
+../tests/suites/run/12-div-by-zero.uc:[5:12]: execution error: Division by zero
+    return x / y;
+             ^
+
+
+exit: 1

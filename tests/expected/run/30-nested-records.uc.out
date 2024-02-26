@@ -1,0 +1,6 @@
+---
+uc run --output-retval ../tests/suites/run/30-nested-records.uc
+---
+42
+
+exit: 0

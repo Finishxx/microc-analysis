@@ -1,0 +1,9 @@
+---
+uc run ../tests/suites/run/err-cmpfunc-2.uc
+---
+../tests/suites/run/err-cmpfunc-2.uc:[12:11]: execution error: Non-integer arithmetic operation
+      if (f == g) { // error: function comparison
+            ^
+
+
+exit: 1
