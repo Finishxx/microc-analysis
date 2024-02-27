@@ -57,7 +57,7 @@ check() {
 
 	if [[ -n "$failed" ]]; then
 		echo
-		while /bin/true; do
+		while true; do
 			read -sn1 -p "Action: (a) accept, (r) reject, (s) skip, (q) quit" ans
 			echo
 			case "$ans" in
