@@ -70,13 +70,13 @@ class Loc {
 
 struct ProgramError : public std::runtime_error {
  public:
-  std::string kind;
+  std::string_view kind;
   std::string msg;
   Loc loc;
 
-  ProgramError(std::string kind, std::string const &msg, Loc loc)
+  ProgramError(std::string_view kind, std::string const &msg, Loc loc)
       : std::runtime_error{FMT(msg << " at " << loc)},
-        kind{std::move(kind)},
+        kind{kind},
         msg{msg},
         loc{loc} {}
 

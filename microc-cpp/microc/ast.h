@@ -149,7 +149,7 @@ struct AstInput : public AstExpr {
 struct AstAlloc : public AstExpr {
   std::unique_ptr<AstExpr> expr;
 
-  explicit AstAlloc(Loc loc, std::unique_ptr<AstExpr> size)
+  AstAlloc(Loc loc, std::unique_ptr<AstExpr> size)
       : AstExpr(loc), expr{std::move(size)} {}
 
   void accept(AstVisitor &v) override;
@@ -167,7 +167,7 @@ struct AstVarRef : public AstExpr {
 struct AstDeref : public AstExpr {
   std::unique_ptr<AstExpr> pointer;
 
-  explicit AstDeref(Loc loc, std::unique_ptr<AstExpr> expr)
+  AstDeref(Loc loc, std::unique_ptr<AstExpr> expr)
       : AstExpr(loc), pointer{std::move(expr)} {}
 
   void accept(AstVisitor &v) override;
@@ -181,7 +181,7 @@ std::ostream &operator<<(std::ostream &os, RecordField const &f);
 struct AstRecord : public AstExpr {
   std::vector<RecordField> fields;
 
-  explicit AstRecord(Loc loc, std::vector<RecordField> &&fields)
+  AstRecord(Loc loc, std::vector<RecordField> &&fields)
       : AstExpr(loc), fields{std::move(fields)} {}
 
   void accept(AstVisitor &v) override;
@@ -229,8 +229,8 @@ struct AstAssignStmt : public AstStmtInNestedBlock {
 struct AstBlockStmt : public AstStmtInNestedBlock {
   std::vector<std::unique_ptr<AstStmtInNestedBlock>> stmts;
 
-  explicit AstBlockStmt(
-      Loc loc, std::vector<std::unique_ptr<AstStmtInNestedBlock>> &&stmts)
+  AstBlockStmt(Loc loc,
+               std::vector<std::unique_ptr<AstStmtInNestedBlock>> &&stmts)
       : AstStmtInNestedBlock(loc), stmts{std::move(stmts)} {}
 
   void accept(AstVisitor &v) override;
@@ -239,7 +239,7 @@ struct AstBlockStmt : public AstStmtInNestedBlock {
 struct AstOutputStmt : public AstStmtInNestedBlock {
   std::unique_ptr<AstExpr> expr;
 
-  explicit AstOutputStmt(Loc loc, std::unique_ptr<AstExpr> expr)
+  AstOutputStmt(Loc loc, std::unique_ptr<AstExpr> expr)
       : AstStmtInNestedBlock(loc), expr{std::move(expr)} {}
 
   void accept(AstVisitor &v) override;
@@ -277,8 +277,7 @@ struct AstIfStmt : public AstStmtInNestedBlock {
 struct AstVarStmt : public AstStmt {
   std::vector<std::unique_ptr<AstIdentifierDecl>> decls;
 
-  explicit AstVarStmt(Loc loc,
-                      std::vector<std::unique_ptr<AstIdentifierDecl>> &&decls)
+  AstVarStmt(Loc loc, std::vector<std::unique_ptr<AstIdentifierDecl>> &&decls)
       : AstStmt(loc), decls{std::move(decls)} {}
 
   void accept(AstVisitor &v) override;
@@ -287,7 +286,7 @@ struct AstVarStmt : public AstStmt {
 struct AstReturnStmt : public AstStmt {
   std::unique_ptr<AstExpr> expr;
 
-  explicit AstReturnStmt(Loc loc, std::unique_ptr<AstExpr> expr)
+  AstReturnStmt(Loc loc, std::unique_ptr<AstExpr> expr)
       : AstStmt(loc), expr{std::move(expr)} {}
 
   void accept(AstVisitor &v) override;
@@ -348,7 +347,7 @@ struct AstFunDecl : public AstDecl {
 struct AstProgram : public AstNode {
   std::vector<std::unique_ptr<AstFunDecl>> funs;
 
-  explicit AstProgram(Loc loc, std::vector<std::unique_ptr<AstFunDecl>> &&funs)
+  AstProgram(Loc loc, std::vector<std::unique_ptr<AstFunDecl>> &&funs)
       : AstNode{loc}, funs{std::move(funs)} {}
 
   [[nodiscard]] AstFunDecl *mainFun() const;

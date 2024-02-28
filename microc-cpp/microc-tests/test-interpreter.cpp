@@ -11,7 +11,7 @@
 namespace microc {
 
 struct TestIO : public IO {
-  explicit TestIO(std::string&& in) : sin{in}, IO(sout, sin, false) {}
+  explicit TestIO(const std::string& in) : sin{in}, IO(sout, sin, false) {}
   std::stringstream sout;
   std::istringstream sin;
 };
@@ -23,7 +23,7 @@ class TestResult {
   std::string output;
   std::string input;
 
-  TestResult(std::string&& output, std::string&& input, ProgramValue value)
+  TestResult(std::string output, std::string input, ProgramValue value)
       : output(std::move(output)),
         input(std::move(input)),
         result_{std::move(value)} {}
@@ -36,21 +36,21 @@ class TestResult {
   ProgramValue result_;
 };
 
-TestResult runChecked(const char* code, std::vector<int>&& args = {},
-                      std::string&& sin = "") {
+TestResult runChecked(std::string_view code, std::vector<int> const& args = {},
+                      const std::string& sin = "") {
   auto p = parse_program(code);
-  TestIO io{std::move(sin)};
+  TestIO io{sin};
   try {
     auto v = interpret(*p, args, io);
     std::string in(std::istreambuf_iterator<char>(io.sin), {});
-    return {io.sout.str(), std::move(in), v};
+    return {io.sout.str(), in, v};
   } catch (InterpreterError const& e) {
     return {io.sout.str(), "", e};
   }
 }
 
-i32 run(const char* code, std::vector<int>&& args = {}) {
-  return runChecked(code, std::move(args)).value();
+i32 run(std::string_view code, std::vector<int> const& args = {}) {
+  return runChecked(code, args).value();
 }
 
 // TODO: 4. remove once you have an implementation
