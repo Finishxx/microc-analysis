@@ -15,7 +15,7 @@ using namespace std::literals;
 
 namespace microc {
 
-class AstNode;
+struct AstNode;
 
 template <typename T>
 concept astnode = std::is_base_of_v<AstNode, T>;
