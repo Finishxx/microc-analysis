@@ -249,8 +249,7 @@ std::unique_ptr<AstStmtInNestedBlock> Parser::Stmt() {
         auto stmts = rep(&Parser::Stmt,
                          [this] { return peek_type() == TokenType::RBrace; });
         consume(TokenType::RBrace, "expected '}' after block");
-        return std::make_unique<AstBlockStmt>(
-            AstBlockStmt(op.loc, std::move(stmts)));
+        return std::make_unique<AstBlockStmt>(op.loc, std::move(stmts));
       }
     }
     default:
