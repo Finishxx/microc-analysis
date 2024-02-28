@@ -33,14 +33,13 @@ static void print_error(microc::ProgramError const &err,
 
 int main(int argc, char *argv[]) {
   auto options = parse_cli(argc, argv);
-  auto r =
-      std::visit(overload{[&](RunOptions const &opts) { return run(opts); },
-                          [&](Error const &opts) {
-                            std::cerr << opts.msg << std::endl;
-                            return EXIT_FAILURE;
-                          }},
-                 options);
-  return r;
+
+  return std::visit(overload{[&](RunOptions const &opts) { return run(opts); },
+                             [&](Error const &opts) {
+                               std::cerr << opts.msg << std::endl;
+                               return EXIT_FAILURE;
+                             }},
+                    options);
 }
 
 int run(RunOptions const &opts) {
@@ -53,40 +52,44 @@ int run(RunOptions const &opts) {
   std::string code((std::istreambuf_iterator<char>(file)),
                    std::istreambuf_iterator<char>());
 
-  std::istream *sin;
+  auto cont = [&](std::istream &sin) {
+    try {
+      auto prog = microc::parse_program(code);
+      auto analysis = microc::semantic_analysis(*prog);
+      auto io = microc::IO{std::cout, sin, opts.ascii};
+      auto res = microc::interpret(*prog, opts.args, io);
+
+      if (opts.output_retval) {
+        std::cout << res << std::endl;
+
+        return EXIT_SUCCESS;
+      } else {
+        std::cout.flush();
+        return res;
+      }
+    } catch (microc::SemanticErrors const &e) {
+      for (auto const &err : e.errors) {
+        print_error(err, opts.program);
+      }
+    } catch (microc::ProgramError const &e) {
+      print_error(e, opts.program);
+    } catch (std::exception const &e) {
+      std::cerr << opts.program << ": unexpected error: " << e.what()
+                << std::endl;
+    }
+
+    return EXIT_FAILURE;
+  };
 
   if (opts.input_file) {
-    sin = new std::ifstream(*opts.input_file);
+    auto sin = std::ifstream(*opts.input_file);
+    return cont(sin);
   } else if (opts.input) {
-    sin = new std::istringstream(*opts.input);
+    auto sin = std::istringstream(*opts.input);
+    return cont(sin);
   } else {
-    sin = &std::cin;
+    return cont(std::cin);
   }
-
-  try {
-    auto prog = microc::parse_program(code);
-    auto analysis = microc::semantic_analysis(*prog);
-    auto io = microc::IO{std::cout, *sin, opts.ascii};
-    auto res = microc::interpret(*prog, opts.args, io);
-    if (opts.output_retval) {
-      std::cout << res << std::endl;
-
-      return EXIT_SUCCESS;
-    } else {
-      std::cout.flush();
-      return res;
-    }
-  } catch (microc::SemanticErrors const &e) {
-    for (auto const &err : e.errors) {
-      print_error(err, opts.program);
-    }
-  } catch (microc::ProgramError const &e) {
-    print_error(e, opts.program);
-  } catch (std::exception const &e) {
-    std::cerr << opts.program << ": unexpected error: " << e.what()
-              << std::endl;
-  }
-  return EXIT_FAILURE;
 }
 
 Options parse_cli(int argc, char *argv[]) {
