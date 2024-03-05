@@ -22,3 +22,11 @@ For each [task](https://courses.fit.cvut.cz/NI-APR/tasks/index.html):
 2. Implement the task
 3. Create a merge request to the `master` branch of you own fork.
 4. Let your instructor know about the merge request on Teams.
+
+## Gitlab pipeline
+
+Gitlab pipelines are not enabled by default as they can have some issues (timeouts, etc.).
+If you want to enable them, just rename the `.gitlab-ci.yml.example` to `.gitlab-ci.yml`.
+
+You also might to want to confgiure which template is tested (C++ or Scala). You can do it by changing the `ROOT_DIR`
+variable in the root pipeline definition. You will also need to change the path in the `include` section.
