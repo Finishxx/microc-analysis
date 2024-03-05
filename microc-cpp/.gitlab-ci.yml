@@ -1,0 +1,16 @@
+default:
+  image: ostorc/cpp-build:latest
+
+stages:
+  - build
+  - test
+
+build:
+  stage: build
+  script:
+    - make build
+# TODO: 5. enable CI tests (optional)
+# test:
+#   stage: test
+#   script:
+#     - make itest
