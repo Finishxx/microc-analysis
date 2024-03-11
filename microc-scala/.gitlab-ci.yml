@@ -7,7 +7,7 @@ stages:
 
 cache:
   paths:
-    - target/scala-2.13/microc.jar
+    - microc-scala/target/scala-2.13/microc.jar
 
 build:
   stage: build

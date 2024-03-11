@@ -1,0 +1,16 @@
+stages:
+  - build
+  - test
+
+# Specify the path to the project in which we want to run the CI pipeline
+# Either: microc-cpp or microc-scala
+# Do not forget to change the path in the include section
+variables:
+  ROOT_DIR: microc-scala
+
+before_script:
+  - cd $ROOT_DIR
+
+include:
+  # Sadly, we cannot use variables in include paths
+  - local: /microc-scala/.gitlab-ci.yml
