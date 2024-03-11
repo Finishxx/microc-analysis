@@ -170,13 +170,23 @@ suite_run() {
 	do_test "run/bf-sierpinski" run "$SUITES_DIR/run/bf.uc" --input-file "$RESOURCES_DIR/sierpinski.bf" --ascii
 }
 
+suite_type() {
+	for f in $(find "$SUITES_DIR/type" -regex '.*\.uc$' | sort); do
+		test_file "$f" type --rename
+	done
+}
+
 suite() {
 	case "$1" in
 	all)
 		suite_run
+		suite_type
 		;;
 	run)
 		suite_run
+		;;
+	type)
+		suite_type
 		;;
 	*)
 		echo "Unknown suite"

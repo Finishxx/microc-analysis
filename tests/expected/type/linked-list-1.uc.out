@@ -1,0 +1,14 @@
+---
+uc type --rename ../tests/suites/type/linked-list-1.uc
+---
+Types in ../tests/suites/type/linked-list-1.uc:
+
+⟦list_append(list[1:13],x[1:19]){...}:[1:1]⟧ = (↑µA.{v:int,prev:↑A,next:↑A},int) -> ↑µA.{v:int,prev:↑A,next:↑A}
+⟦list[1:13]⟧ = ↑µA.{v:int,prev:↑A,next:↑A}
+⟦x[1:19]⟧ = int
+⟦node[2:9]⟧ = ↑µA.{v:int,prev:↑A,next:↑A}
+⟦main(n[12:6]){...}:[12:1]⟧ = (int) -> int
+⟦n[12:6]⟧ = int
+⟦list[13:9]⟧ = ↑µA.{v:int,prev:↑A,next:↑A}
+
+exit: 0

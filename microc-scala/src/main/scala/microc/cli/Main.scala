@@ -60,6 +60,18 @@ object Main {
     new RunAction(programInput, program, ascii.value, outputRetval.value, stdin, args.value.toList).run()
   }
 
+  @main(doc = "Type uc program")
+  def `type`(
+      @arg(positional = true)
+      program: String,
+      @arg(doc = "Extra debug output")
+      verbose: Flag
+  ): Int = {
+    val programInput = new FileInputStream(program)
+
+    new TypeAction(programInput, program, verbose.value).run()
+  }
+
   def main(args: Array[String]): Unit = ParserForMethods(this).runEither(args.toSeq) match {
     case Left(msg) =>
       System.err.println(msg)

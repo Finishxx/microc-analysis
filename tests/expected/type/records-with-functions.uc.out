@@ -1,0 +1,13 @@
+---
+uc type --rename ../tests/suites/type/records-with-functions.uc
+---
+Types in ../tests/suites/type/records-with-functions.uc:
+
+⟦inc(s[1:6]){...}:[1:2]⟧ = (↑{c:int,inc:µA.(↑{c:int,inc:A}) -> B}) -> {c:int,inc:µA.(↑{c:int,inc:A}) -> B}
+⟦s[1:6]⟧ = ↑{c:int,inc:µA.(↑{c:int,inc:A}) -> B}
+⟦new(){...}:[6:2]⟧ = () -> {c:int,inc:µA.(↑{c:int,inc:A}) -> B}
+⟦main(){...}:[10:2]⟧ = () -> int
+⟦c[11:8]⟧ = {c:int,inc:µA.(↑{c:int,inc:A}) -> B}
+⟦p[11:11]⟧ = ↑{c:int,inc:µA.(↑{c:int,inc:A}) -> B}
+
+exit: 0

@@ -1,0 +1,11 @@
+---
+uc type --rename ../tests/suites/type/basic-records-with-pointers.uc
+---
+Types in ../tests/suites/type/basic-records-with-pointers.uc:
+
+⟦f(){...}:[1:2]⟧ = () -> int
+⟦n[2:8]⟧ = int
+⟦a[2:10]⟧ = ↑µA.{h:int,t:↑A}
+⟦b[2:12]⟧ = ↑µA.{h:int,t:↑A}
+
+exit: 0

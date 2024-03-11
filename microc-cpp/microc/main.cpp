@@ -20,26 +20,33 @@ struct RunOptions {
   std::vector<i32> args;
 };
 
+struct TypeOptions {
+  std::string program;
+};
+
 struct Error {
   std::string msg;
 };
 
-using Options = std::variant<RunOptions, Error>;
+using Options = std::variant<RunOptions, TypeOptions, Error>;
 
 Options parse_cli(int argc, char *argv[]);
 int run(RunOptions const &opts);
+int type(TypeOptions const &opts);
 static void print_error(microc::ProgramError const &err,
                         std::string const &path);
 
 int main(int argc, char *argv[]) {
   auto options = parse_cli(argc, argv);
 
-  return std::visit(overload{[&](RunOptions const &opts) { return run(opts); },
-                             [&](Error const &opts) {
-                               std::cerr << opts.msg << std::endl;
-                               return EXIT_FAILURE;
-                             }},
-                    options);
+  return std::visit(
+      overload{[&](RunOptions const &opts) { return run(opts); },
+               [&](TypeOptions const &opts) { return type(opts); },
+               [&](Error const &opts) {
+                 std::cerr << opts.msg << std::endl;
+                 return EXIT_FAILURE;
+               }},
+      options);
 }
 
 int run(RunOptions const &opts) {
@@ -92,14 +99,19 @@ int run(RunOptions const &opts) {
   }
 }
 
+int type([[maybe_unused]] TypeOptions const &opts) {
+  std::cerr << "Not implemented" << std::endl;
+  return EXIT_FAILURE;
+}
+
 Options parse_cli(int argc, char *argv[]) {
   argparse::ArgumentParser uc{"microc"};
 
   argparse::ArgumentParser cmd_run{"run"};
 
   // clang-format off
-  cmd_run.add_description("Run uc program")
-      .add_argument("--ascii")
+  cmd_run.add_description("Run uc program");
+  cmd_run.add_argument("--ascii")
       .default_value(false)
       .implicit_value(true)
       .help("Convert input/output ASCII");
@@ -125,6 +137,16 @@ Options parse_cli(int argc, char *argv[]) {
 
   uc.add_subparser(cmd_run);
 
+  argparse::ArgumentParser cmd_type{"type"};
+
+  // clang-format off
+  cmd_type.add_description("Type uc program");
+  cmd_type.add_argument("program")
+      .help("Program to type");
+  // clang-format on
+
+  uc.add_subparser(cmd_type);
+
   try {
     uc.parse_args(argc, argv);
 
@@ -136,6 +158,10 @@ Options parse_cli(int argc, char *argv[]) {
           .input = cmd_run.present<std::string>("--input"),
           .program = cmd_run.get<std::string>("program"),
           .args = cmd_run.get<std::vector<i32>>("args"),
+      };
+    } else if (uc.is_subcommand_used(cmd_type)) {
+      return TypeOptions{
+          .program = cmd_type.get<std::string>("program"),
       };
     } else {
       return Error{

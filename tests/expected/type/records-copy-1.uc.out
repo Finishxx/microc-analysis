@@ -1,0 +1,10 @@
+---
+uc type --rename ../tests/suites/type/records-copy-1.uc
+---
+Types in ../tests/suites/type/records-copy-1.uc:
+
+⟦main(){...}:[1:1]⟧ = () -> int
+⟦a[2:8]⟧ = {n:int}
+⟦b[2:10]⟧ = {n:int}
+
+exit: 0
