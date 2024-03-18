@@ -9,10 +9,13 @@ The expected outputs are in [`tests/expected`](tests/expected).
 For example, the following
 
 ```sh
-./tests/test.sh --uc build/debug/microc
+./tests/test.sh --uc build/debug/microc --suite all
 ```
 
 will run the `build/debug/microc` all the test suites.
+
+Each task has its own suite: `run` (task-1), `type` (task-2), `dataflow` (task-3) and `pointsto` (task-4).
+
 The path to the executable can be set either using the `--uc` option or the `UC` environment variable.
 
 See the `./tests/test.sh --help` for more info.
