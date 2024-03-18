@@ -1,8 +1,6 @@
 ---
-uc type --rename ../tests/suites/type/record-3.uc
+uc type ../tests/suites/type/record-3.uc
 ---
-Types in ../tests/suites/type/record-3.uc:
-
 ⟦main(){...}:[1:1]⟧ = () -> int
 ⟦n[2:9]⟧ = ↑{f:◇,p:int,q:↑{f:int,p:◇,q:◇}}
 ⟦k[2:12]⟧ = {f:int,p:◇,q:◇}

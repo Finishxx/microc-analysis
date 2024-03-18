@@ -1,7 +1,7 @@
 ---
-uc type --rename ../tests/suites/type/missing-field-1.uc
+uc type ../tests/suites/type/missing-field-1.uc
 ---
-../tests/suites/type/missing-field-1.uc:[[5:12]]: type error: Access to an undefined field 'c'
+../tests/suites/type/missing-field-1.uc:[5:12]: type error: Access to an undefined field 'c'
      return x.c; 
              ^
 

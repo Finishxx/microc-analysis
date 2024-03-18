@@ -1,8 +1,6 @@
 ---
-uc type --rename ../tests/suites/type/records-with-all.uc
+uc type ../tests/suites/type/records-with-all.uc
 ---
-Types in ../tests/suites/type/records-with-all.uc:
-
 ⟦main(){...}:[1:1]⟧ = () -> int
 ⟦a[2:9]⟧ = {x:int,y:◇}
 ⟦b[2:11]⟧ = {x:↑{x:int,y:◇},y:◇}

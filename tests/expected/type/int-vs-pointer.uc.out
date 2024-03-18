@@ -1,7 +1,7 @@
 ---
-uc type --rename ../tests/suites/type/int-vs-pointer.uc
+uc type ../tests/suites/type/int-vs-pointer.uc
 ---
-../tests/suites/type/int-vs-pointer.uc:[[4:9]]: type error: Cannot unify '⟦41[4:9]⟧' and 'int' (with canonicals '↑⟦17[3:15]⟧' and 'int')
+../tests/suites/type/int-vs-pointer.uc:[4:9]: type error: Cannot unify '⟦41[4:9]⟧' and 'int' (with canonicals '↑⟦17[3:15]⟧' and 'int')
       x = 41;
           ^
 

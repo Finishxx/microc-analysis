@@ -1,11 +1,9 @@
 ---
-uc type --rename ../tests/suites/type/linked-list-2.uc
+uc type ../tests/suites/type/linked-list-2.uc
 ---
-Types in ../tests/suites/type/linked-list-2.uc:
-
-⟦list_append(list[1:13],x[1:19]){...}:[1:1]⟧ = (↑{v:A,prev:B,next:↑µC.{v:D,prev:↑{v:A,prev:B,next:↑C},next:↑E}},D) -> ↑µC.{v:D,prev:↑{v:A,prev:B,next:↑C},next:↑E}
-⟦list[1:13]⟧ = ↑{v:A,prev:B,next:↑µC.{v:D,prev:↑{v:A,prev:B,next:↑C},next:↑E}}
-⟦x[1:19]⟧ = D
-⟦node[2:9]⟧ = ↑µC.{v:D,prev:↑{v:A,prev:B,next:↑C},next:↑E}
+⟦list_append(list[1:13],x[1:19]){...}:[1:1]⟧ = (↑{v:t6,prev:t7,next:↑µt8.{v:t5,prev:↑{v:t6,prev:t7,next:↑t8},next:↑t9}},t5) -> ↑µt8.{v:t5,prev:↑{v:t6,prev:t7,next:↑t8},next:↑t9}
+⟦list[1:13]⟧ = ↑{v:t6,prev:t7,next:↑µt8.{v:t5,prev:↑{v:t6,prev:t7,next:↑t8},next:↑t9}}
+⟦x[1:19]⟧ = t5
+⟦node[2:9]⟧ = ↑µt8.{v:t5,prev:↑{v:t6,prev:t7,next:↑t8},next:↑t9}
 
 exit: 0

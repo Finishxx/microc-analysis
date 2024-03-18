@@ -1,10 +1,8 @@
 ---
-uc type --rename ../tests/suites/type/funrec.uc
+uc type ../tests/suites/type/funrec.uc
 ---
-Types in ../tests/suites/type/funrec.uc:
-
-⟦f(x[1:4],g[1:7]){...}:[1:2]⟧ = µA.(B,A) -> C
-⟦x[1:4]⟧ = B
-⟦g[1:7]⟧ = (B,µA.(B,A) -> C) -> C
+⟦f(x[1:4],g[1:7]){...}:[1:2]⟧ = µt3.(t2,t3) -> t1
+⟦x[1:4]⟧ = t2
+⟦g[1:7]⟧ = (t2,µt3.(t2,t3) -> t1) -> t1
 
 exit: 0

@@ -12,7 +12,6 @@ RESOURCES_DIR="$BASE_DIR/tests/resources"
 BOOTSTRAP=0
 FILTER=""
 DIFF=diff
-SUITE="all"
 
 if [ -t 1 ]; then
 	if command -v delta >/dev/null; then
@@ -214,11 +213,13 @@ Options:
   --debug           Enable test harness debugging
   --filter REGEX    Only test cases that matches REGEX
   --uc PATH         Which microc binary to use
-  --suite NAME      Which suite to run (default: $SUITE)
+  --suite NAME      Which suite to run (required)
 EOF
 }
 
 DEBUG=""
+
+AVAILABLE_SUITES="(available: run, type or all which will execute all available tests)"
 
 while (("$#")); do
 	case "$1" in
@@ -253,7 +254,7 @@ while (("$#")); do
 	--suite)
 		SUITE="$2"
 		if [[ -z "$SUITE" ]]; then
-			echo "Missing suite"
+			echo "Missing suite name $AVAILABLE_SUITES"
 			exit 1
 		fi
 		shift 2
@@ -268,7 +269,12 @@ done
 [[ -n "$DEBUG" ]] && set -x
 
 if [[ -z "$UC" ]]; then
-	echo "missing path to uc executable, provide using --uc or using UC environment variable"
+	echo "Missing path to uc executable, provide using --uc or using UC environment variable"
+	exit 1
+fi
+
+if [[ -z "$SUITE" ]]; then
+	echo "Missing --suite option $AVAILABLE_SUITES"
 	exit 1
 fi
 
@@ -286,5 +292,4 @@ fi
 
 echo "Using uc: $UC"
 
-[[ -z "$SUITE" ]] && SUITE="all"
 suite "$SUITE"

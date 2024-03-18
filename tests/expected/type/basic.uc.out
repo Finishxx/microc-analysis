@@ -1,8 +1,6 @@
 ---
-uc type --rename ../tests/suites/type/basic.uc
+uc type ../tests/suites/type/basic.uc
 ---
-Types in ../tests/suites/type/basic.uc:
-
 ⟦f(){...}:[1:1]⟧ = () -> int
 
 exit: 0

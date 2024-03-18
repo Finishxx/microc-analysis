@@ -1,10 +1,8 @@
 ---
-uc type --rename ../tests/suites/type/pointer-pointer.uc
+uc type ../tests/suites/type/pointer-pointer.uc
 ---
-Types in ../tests/suites/type/pointer-pointer.uc:
-
-⟦f(){...}:[1:2]⟧ = () -> ↑↑A
-⟦a[2:8]⟧ = ↑A
-⟦b[2:11]⟧ = ↑↑A
+⟦f(){...}:[1:2]⟧ = () -> ↑↑t2
+⟦a[2:8]⟧ = ↑t2
+⟦b[2:11]⟧ = ↑↑t2
 
 exit: 0

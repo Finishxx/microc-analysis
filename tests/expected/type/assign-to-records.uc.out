@@ -1,8 +1,6 @@
 ---
-uc type --rename ../tests/suites/type/assign-to-records.uc
+uc type ../tests/suites/type/assign-to-records.uc
 ---
-Types in ../tests/suites/type/assign-to-records.uc:
-
 ⟦main(){...}:[1:2]⟧ = () -> int
 ⟦r[2:8]⟧ = {a:↑{a:◇,b:◇,c:int},b:↑{a:◇,b:◇,c:int},c:◇}
 ⟦s[2:10]⟧ = {a:◇,b:◇,c:int}

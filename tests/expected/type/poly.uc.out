@@ -1,7 +1,7 @@
 ---
-uc type --rename ../tests/suites/type/poly.uc
+uc type ../tests/suites/type/poly.uc
 ---
-../tests/suites/type/poly.uc:[[9:12]]: type error: Cannot unify '⟦&y[9:12]⟧' and '↑⟦y[6:12]⟧' (with canonicals 'int' and '↑⟦y[6:12]⟧')
+../tests/suites/type/poly.uc:[9:12]: type error: Cannot unify '⟦&y[9:12]⟧' and '↑⟦y[6:12]⟧' (with canonicals 'int' and '↑⟦y[6:12]⟧')
       z = id(&y);
              ^
 
