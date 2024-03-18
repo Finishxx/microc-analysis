@@ -172,7 +172,7 @@ suite_run() {
 
 suite_type() {
 	for f in $(find "$SUITES_DIR/type" -regex '.*\.uc$' | sort); do
-		test_file "$f" type --rename
+		test_file "$f" type
 	done
 }
 
