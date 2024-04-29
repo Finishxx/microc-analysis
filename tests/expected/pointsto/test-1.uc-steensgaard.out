@@ -1,0 +1,9 @@
+---
+uc pointsto --steensgaard ../tests/suites/pointsto/test-1.uc
+---
+a[2:8] -> { b[2:10] }
+b[2:10] -> { d[2:14],f[2:18] }
+c[2:12] -> { d[2:14],f[2:18] }
+e[2:16] -> { c[2:12] }
+
+exit: 0

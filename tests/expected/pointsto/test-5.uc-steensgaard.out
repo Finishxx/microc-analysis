@@ -1,0 +1,7 @@
+---
+uc pointsto --steensgaard ../tests/suites/pointsto/test-5.uc
+---
+p[2:7] -> { y[2:13],z[2:15],alloc null[3:7] }
+q[2:9] -> { y[2:13],z[2:15],alloc null[3:7] }
+
+exit: 0

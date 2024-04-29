@@ -175,17 +175,28 @@ suite_type() {
 	done
 }
 
+suite_pointsto() {
+	for f in $(find "$SUITES_DIR/pointsto" -name 'test-*.uc' | sort); do
+		do_test "pointsto/$(basename $f)-andersen" pointsto --andersen "$f"
+		do_test "pointsto/$(basename $f)-steensgaard" pointsto --steensgaard "$f"
+	done
+}
+
 suite() {
 	case "$1" in
 	all)
 		suite_run
 		suite_type
+		suite_pointsto
 		;;
 	run)
 		suite_run
 		;;
 	type)
 		suite_type
+		;;
+	pointsto)
+		suite_pointsto
 		;;
 	*)
 		echo "Unknown suite"
@@ -219,7 +230,7 @@ EOF
 
 DEBUG=""
 
-AVAILABLE_SUITES="(available: run, type or all which will execute all available tests)"
+AVAILABLE_SUITES="(available: run, type, pointsto or all which will execute all available tests)"
 
 while (("$#")); do
 	case "$1" in
