@@ -1,1 +1,1 @@
-IfStmt(Identifier(x)[1:5],OutputStmt(Number(1)[1:15])[1:13],OutputStmt(Number(2)[1:30])[1:28])[1:2]
+IfStmt(Identifier(x)[1:5],OutputStmt(Number(1)[1:15])[1:8],OutputStmt(Number(2)[1:30])[1:23])[1:1]

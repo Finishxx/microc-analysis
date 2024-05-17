@@ -1,1 +1,1 @@
-IfStmt(Identifier(x)[1:5],IfStmt(Identifier(b)[1:12],Assign(Identifier(c)[1:15],Number(1)[1:19])[1:17],Assign(Identifier(d)[1:27],Number(2)[1:31])[1:29])[1:9],Assign(Identifier(r)[1:39],Number(3)[1:43])[1:41])[1:2]
+IfStmt(Identifier(x)[1:5],IfStmt(Identifier(b)[1:12],Assign(Identifier(c)[1:15],Number(1)[1:19])[1:17],Assign(Identifier(d)[1:27],Number(2)[1:31])[1:29])[1:8],Assign(Identifier(r)[1:39],Number(3)[1:43])[1:41])[1:1]

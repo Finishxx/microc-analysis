@@ -1,1 +1,1 @@
-Alloc(BinaryOp(+,Number(1)[1:7],BinaryOp(*,Number(2)[1:9],Number(2)[1:11])[1:10])[1:8])[1:5]
+Alloc(BinaryOp(+,Number(1)[1:7],BinaryOp(*,Number(2)[1:9],Number(2)[1:11])[1:10])[1:8])[1:1]

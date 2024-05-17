@@ -216,28 +216,30 @@ class Lexer {
     auto identifier = std::string_view(start, curr_ - start);
     using namespace std::literals;
 
-
+    TokenType type;
     if (identifier == "if"sv) {
-      return create_token(TokenType::If);
+      type = TokenType::If;
     } else if (identifier == "else"sv) {
-      return create_token(TokenType::Else);
+      type = TokenType::Else;
     } else if (identifier == "null"sv) {
-      return create_token(TokenType::Null);
+      type = TokenType::Null;
     } else if (identifier == "var"sv) {
-      return create_token(TokenType::Var);
+      type = TokenType::Var;
     } else if (identifier == "return"sv) {
-      return create_token(TokenType::Return);
+      type = TokenType::Return;
     } else if (identifier == "while"sv) {
-      return create_token(TokenType::While);
+      type = TokenType::While;
     } else if (identifier == "alloc"sv) {
-      return create_token(TokenType::Alloc);
+      type = TokenType::Alloc;
     } else if (identifier == "input"sv) {
-      return create_token(TokenType::Input);
+      type = TokenType::Input;
     } else if (identifier == "output"sv) {
-      return create_token(TokenType::Output);
+      type = TokenType::Output;
+    } else {
+      type = TokenType::Identifier;
     }
 
-    return create_token(TokenType::Identifier, start, loc);
+    return create_token(type, start, loc);
   }
 
   static bool is_identifier_start(char c) { return isalpha(c) || c == '_'; }
