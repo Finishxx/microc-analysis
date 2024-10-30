@@ -114,7 +114,7 @@ class AstPrinter(indent: Option[Int] = Some(2)) {
 
       case x: Block =>
         out << "{"
-        out indent x.body.foreachSep(visit(_, out), out.nl())
+        out.indent(x.body.foreachSep(visit(_, out), out.nl()))
         out << "}"
 
       case ReturnStmt(expr, _) =>

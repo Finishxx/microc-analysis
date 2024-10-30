@@ -35,7 +35,7 @@ class PCParser extends StringParsers with microc.parser.Parser {
     C ~ Id ^^ { case loc ~ name => ast.Identifier(name, loc) } label "Identifier"
 
   lazy val Input: Parser[ast.Input] =
-    C <~ Keywords.Input ^^ ast.Input label "Input"
+    C <~ Keywords.Input ^^ ast.Input.apply label "Input"
 
   lazy val Alloc: Parser[ast.Alloc] =
     (C <~ Keywords.Alloc) ~ Expr ^^ { case loc ~ expr => ast.Alloc(expr, loc) } label "Alloc"
@@ -47,12 +47,12 @@ class PCParser extends StringParsers with microc.parser.Parser {
 
   lazy val Call: Parser[ast.Expr => ast.CallFuncExpr] =
     (C <~ "(") ~ (Args <~ ")") ^^ { case loc ~ args =>
-      expr => ast.CallFuncExpr(expr, args, loc)
+      (expr: ast.Expr) => ast.CallFuncExpr(expr, args, loc)
     } label "Call"
 
   lazy val FieldAccess: Parser[ast.Expr => ast.FieldAccess] =
     (C <~ ".") ~ Id ^^ { case loc ~ field =>
-      expr => ast.FieldAccess(expr, field, loc)
+      (expr: ast.Expr) => ast.FieldAccess(expr, field, loc)
     } label "FieldAccess"
 
   lazy val Deref: Parser[ast.Deref] =

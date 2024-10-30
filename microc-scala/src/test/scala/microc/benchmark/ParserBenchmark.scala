@@ -1,12 +1,13 @@
 package microc.benchmark
 
 import microc.ExamplePrograms
-import microc.parser._
+import microc.parser.*
 import microc.util.IOUtil.FilesOps
-import org.openjdk.jmh.annotations._
+import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.Blackhole
 
 import java.util.concurrent.TimeUnit
+import scala.compiletime.uninitialized
 
 @BenchmarkMode(Array(Mode.AverageTime))
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
@@ -17,7 +18,7 @@ import java.util.concurrent.TimeUnit
 class ParserBenchmark extends ExamplePrograms {
 
   @Param(Array("peg", "ll"))
-  var parserType: String = _
+  var parserType: String = uninitialized
 
   def parser: Parser = Parser(parserType).get
 

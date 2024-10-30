@@ -30,13 +30,13 @@ class JSONPrettyPrinter(indent: Option[Int] = None) {
       out << "[]"
     case JSONArr(elems) =>
       out << "["
-      out indent elems.foreachSep(visit(_, out), sep(out))
+      out.indent(elems.foreachSep(visit(_, out), sep(out)))
       out << "]"
     case JSONObj(Nil) =>
       out << "{}"
     case JSONObj(fields) =>
       out << "{"
-      out indent fields.foreachSep(visitField(_, out), sep(out))
+      out.indent(fields.foreachSep(visitField(_, out), sep(out)))
       out << "}"
   }
 
