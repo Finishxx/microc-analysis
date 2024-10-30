@@ -1,6 +1,6 @@
 package microc.util.parsing.combinator
 
-import scala.annotation.tailrec
+import scala.annotation.{tailrec, targetName}
 
 trait FiniteInput {
   def isEmpty: Boolean
@@ -11,24 +11,24 @@ trait Parsers {
 
   sealed trait Result[+A] {
     def success: Boolean
-    def map[B](f: A => B): Result[B]
-    def flatMap[B](f: A => Parser[B]): Result[B]
+    infix def map[B](f: A => B): Result[B]
+    infix def flatMap[B](f: A => Parser[B]): Result[B]
   }
 
   case class Accept[+A](value: A, reminding: Input) extends Result[A] {
     override def success: Boolean = true
 
-    override def map[B](f: A => B): Result[B] = Accept(f(value), reminding)
+    override infix def map[B](f: A => B): Result[B] = Accept(f(value), reminding)
 
-    override def flatMap[B](f: A => Parser[B]): Result[B] = f(value)(reminding)
+    override infix def flatMap[B](f: A => Parser[B]): Result[B] = f(value)(reminding)
   }
 
   case class Reject(message: String, reminding: Input, fatal: Boolean = true) extends Result[Nothing] {
     override def success: Boolean = false
 
-    override def map[B](f: Nothing => B): Result[B] = this
+    override infix def map[B](f: Nothing => B): Result[B] = this
 
-    override def flatMap[B](f: Nothing => Parser[B]): Result[B] = this
+    override infix def flatMap[B](f: Nothing => Parser[B]): Result[B] = this
   }
 
   case class ~[+A, +B](a: A, b: B) {
@@ -39,7 +39,7 @@ trait Parsers {
     private var _label: () => String = () => ""
 
     def label: String = _label()
-    def label(newLabel: => String): this.type = {
+    infix def label(newLabel: => String): this.type = {
       lazy val l = newLabel
       this._label = () => l
       this
@@ -47,15 +47,15 @@ trait Parsers {
 
     override def toString(): String = s"Parser ($label)"
 
-    def flatMap[B](f: A => Parser[B]): Parser[B] = Parser(in => this(in) flatMap f)
+    infix def flatMap[B](f: A => Parser[B]): Parser[B] = Parser(in => this(in) flatMap f)
 
     // alternative flatMap (x => success(f(x)))
     // alternative flatMap (x => success[B].compose(f))
-    def map[B](f: A => B): Parser[B] = Parser(in => this(in) map f)
+    infix def map[B](f: A => B): Parser[B] = Parser(in => this(in) map f)
 
-    def filter(p: A => Boolean): Parser[A] = withFilter(p)
+    infix def filter(p: A => Boolean): Parser[A] = withFilter(p)
 
-    def withFilter(p: A => Boolean): Parser[A] = filterWithMessage(p, "unexpected: " + _)
+    infix def withFilter(p: A => Boolean): Parser[A] = filterWithMessage(p, "unexpected: " + _)
 
     def filterWithMessage(p: A => Boolean, msg: A => String): Parser[A] = Parser { in =>
       this(in) match {
@@ -65,15 +65,17 @@ trait Parsers {
       }
     }
 
-    def withMessage(msg: Input => String): Parser[A] = Parser { in =>
+    infix def withMessage(msg: Input => String): Parser[A] = Parser { in =>
       this(in) match {
         case Accept(v, r)    => Accept(v, r)
         case Reject(_, r, b) => Reject(msg(r), r, b)
       }
     }
 
+    @targetName("apply")
     def ^^[B](f: A => B): Parser[B] = map(f)
 
+    @targetName("partialApply")
     def ^?[B](f: A => Either[String, B]): Parser[B] = Parser { in =>
       this(in) match {
         case Accept(value, reminding) =>
@@ -85,6 +87,7 @@ trait Parsers {
       }
     }
 
+    @targetName("partialApplyError")
     def ^!(f: A => String): Parser[Nothing] = Parser { in =>
       this(in) match {
         case Accept(value, reminding) => Reject(f(value), reminding)
@@ -194,7 +197,7 @@ trait Parsers {
     } label (p10.label + " | " + p20.label)
   }
 
-  def not(p: => Parser[_]): Parser[Unit] = {
+  def not(p: => Parser[?]): Parser[Unit] = {
     lazy val p0 = p
 
     Parser { in =>
@@ -222,7 +225,8 @@ trait Parsers {
 
   def parse[A](p: Parser[A], in: Input): Result[A] = p(in)
 
-  implicit class IterableFiniteInput(xs: Iterable[_]) extends FiniteInput {
+  // FIXME: use extension?
+  implicit class IterableFiniteInput(xs: Iterable[?]) extends FiniteInput {
     override def isEmpty: Boolean = xs.isEmpty
   }
 }

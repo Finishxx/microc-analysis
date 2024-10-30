@@ -4,7 +4,7 @@ name := "microc"
 
 version := "0.1"
 
-scalaVersion := "2.13.12"
+scalaVersion := "3.5.2"
 
 scalacOptions ++= Seq("-unchecked", "-deprecation", "-feature")
 

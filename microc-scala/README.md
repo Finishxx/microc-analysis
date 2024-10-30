@@ -2,13 +2,18 @@
 
 A Scala template for the [μC language](https://courses.fit.cvut.cz/NI-APR/microc.html) used in the [NI-APR](https://courses.fit.cvut.cz/NI-APR/) course.
 
-
 ## Requirements
 
 - OpenJDK 17 (please check `java -version`)
-- Scala 2.13.12
-- SBT 1.8.2
+- Scala 3.5.2
+- SBT 1.9.9
 - GNU make if you want to use the provided Makefile
+
+To make it easier to hack, we provide a [devcontainer](https://code.visualstudio.com/docs/devcontainers/containers) that should have all the necessary dependencies.
+You can use it directly from vscode or intellij, or from command line using either [devcontainer-cli](https://github.com/devcontainers/cli) or [devpod](https://devpod.sh/).
+
+Note that for intellij you need to manually install
+the Scala plugin (Settings -> Plugins (Host)).
 
 ## Building
 

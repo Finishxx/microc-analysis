@@ -14,7 +14,7 @@ test:
 
 .PHONY: itest
 itest: assembly
-	../tests/test.sh --uc uc
+	../tests/test.sh --uc uc --suite all
 
 .PHONY: docker
 docker:

@@ -3,6 +3,7 @@ package microc.parser
 import microc.ast
 
 import scala.annotation.tailrec
+import scala.compiletime.uninitialized
 
 /** Tokens recognized by the microC grammar
   */
@@ -209,7 +210,7 @@ class InternalLLParser(source: String, tokens: List[Token]) {
   // ----------------------------------------------------------------------------
 
   // just seen token
-  private var _prev: Token = _
+  private var _prev: Token = uninitialized
   // the unseen token stream. The `_next.head` is our lookahead
   private var _next: List[Token] = tokens
 
