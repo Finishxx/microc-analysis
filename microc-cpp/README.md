@@ -9,6 +9,10 @@ A C++ template for the [μC language](https://courses.fit.cvut.cz/NI-APR/microc.
 - GNU make
 - Ninja (optional)
 
+To make it easier to hack, we provide a [devcontainer](https://code.visualstudio.com/docs/devcontainers/containers) that should have all the necessary dependencies.
+You can use it directly from vscode or intellij, or from command line using either [devcontainer-cli](https://github.com/devcontainers/cli) or [devpod](https://devpod.sh/).
+
+
 ## Building (automatic)
 
 You can build the project using the provided Makefile:
