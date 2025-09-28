@@ -4,14 +4,8 @@ import microc.analysis.Declarations
 
 package object ast:
 
-  /**
-   * Defines convenient operation on identifiers
-   *
-   * @param that
-   *   the target for the operation
-   */
-  implicit class IdentifierOps(that: Identifier):
-
+  /** Defines convenient operation on identifiers */
+  extension (that: Identifier)
     /**
      * Links an identifier to its declaration.
      *
@@ -24,7 +18,7 @@ package object ast:
       that
     )
 
-  implicit class ExprOps(that: Expr):
+  extension (that: Expr)
     def declarations(implicit declarations: Declarations): Set[Decl] =
       that.tree.collect { case x: Identifier =>
         x.declaration

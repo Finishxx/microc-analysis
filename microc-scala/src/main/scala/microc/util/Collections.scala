@@ -2,7 +2,7 @@ package microc.util
 
 object Collections:
 
-  implicit class ExtIterable[T](x: Iterable[T]):
+  extension [T](x: Iterable[T])
     def foreachSep[A](f: T => A, sep: => Any): Unit =
       foreachSep(f)(_ => sep)
 

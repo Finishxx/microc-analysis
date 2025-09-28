@@ -16,10 +16,37 @@ trait Loc extends Ordered[Loc]:
  */
 case class CodeLoc(line: Int, col: Int) extends Loc:
   override def toString: String = s"$line:$col"
-
+  
   override def compare(that: Loc): Int =
     val d = this.line - that.line
     if d == 0 then this.col - that.col else d
+
+enum BinaryOperator2(val operator: String):
+
+  override def toString: String = operator
+
+  case Plus extends BinaryOperator2("+")
+  case Minus extends BinaryOperator2("-")
+  case Times extends BinaryOperator2("*")
+  case Divide extends BinaryOperator2("/")
+  case Equal extends BinaryOperator2("==")
+  case GreaterThan extends BinaryOperator2(">")
+
+object BinaryOperator2:
+  def apply(s: String): BinaryOperator2 =
+    BinaryOperator2.values.find(_.operator == s).getOrElse(throw MatchError(s))
+
+enum BinaryOperator3:
+  def apply(s: String): BinaryOperator3 =
+    BinaryOperator3.valueOf(s) // Throws different exception than BinaryOperator
+
+  // toString is automatic
+  case +
+  case -
+  case *
+  case /
+  case ==
+  case >
 
 /** A binary operator */
 sealed trait BinaryOperator
@@ -56,7 +83,7 @@ case object GreatThan extends BinaryOperator:
 // ----------------------------------------------------------------------------
 
 object AstNode:
-  private val Printer = new AstPrinter()
+  private val printer = AstPrinter()
 
 /**
  * An AST node
@@ -76,7 +103,7 @@ sealed abstract class AstNode:
   def tree: Iterable[AstNode] = Iterable(this) ++ children.flatMap(_.tree)
 
   override def toString: String =
-    AstNode.Printer.print(this) + s"$loc"
+    AstNode.printer.print(this) + s"$loc"
 
 sealed trait Expr extends AstNode
 
@@ -94,18 +121,24 @@ sealed trait StmtInNestedBlock extends Stmt
 
 // ----------------------------------------------------------------------------
 // EXPRESSIONS
+
 // ----------------------------------------------------------------------------
 
+/** Defines a null literal i.e. 0 */
 case class Null(loc: Loc) extends Expr
 
+/** Defines and initializes a number literal with given [[value]] */
 case class Number(value: Int, loc: Loc) extends Expr
 
+/** Defines an identifier */
 case class Identifier(name: String, loc: Loc) extends Expr
 
+/** Applies given [[operator]] to [[left]] and [[right]] operands */
 case class BinaryOp(operator: BinaryOperator, left: Expr, right: Expr, loc: Loc)
     extends Expr:
   override def children: Iterable[AstNode] = List(left, right)
 
+/** Calls [[targetFun]] with given [[args]] */
 case class CallFuncExpr(targetFun: Expr, args: List[Expr], loc: Loc)
     extends Expr:
   override def children: Iterable[AstNode] = targetFun :: args
@@ -118,13 +151,12 @@ case class CallFuncExpr(targetFun: Expr, args: List[Expr], loc: Loc)
  */
 case class Input(loc: Loc) extends Expr
 
+/** Allocates [[expr]] on the heap and returns pointer to it */
 case class Alloc(expr: Expr, loc: Loc) extends Expr:
   override def children: Iterable[AstNode] = List(expr)
 
 /**
- * Variable reference.
- *
- * It is used to create a pointer to a variable `id` (&id).
+ * Variable reference used to create a pointer to a variable `id` (&id).
  *
  * @param id
  *   The target variable.
@@ -135,9 +167,7 @@ case class VarRef(id: Identifier, loc: Loc) extends Expr:
   override def children: Iterable[AstNode] = List(id)
 
 /**
- * Pointer dereference
- *
- * It is used to dereference a pointer `p` (`*p`).
+ * Pointer dereference is used to dereference a pointer `p` (`*p`).
  *
  * @param pointer
  *   The pointer to dereference
@@ -147,9 +177,11 @@ case class VarRef(id: Identifier, loc: Loc) extends Expr:
 case class Deref(pointer: Expr, loc: Loc) extends Expr:
   override def children: Iterable[AstNode] = List(pointer)
 
+/** Record definition */
 case class Record(fields: List[RecordField], loc: Loc) extends Expr:
   override def children: Iterable[AstNode] = fields
 
+/** Defines record field with given [[name]] and [[expr]] */
 case class RecordField(name: String, expr: Expr, loc: Loc) extends AstNode:
   override def children: Iterable[AstNode] = List(expr)
 
@@ -170,41 +202,37 @@ case class FieldAccess(record: Expr, field: String, loc: Loc) extends Expr:
 // STATEMENTS
 // ----------------------------------------------------------------------------
 
-/**
- * An Assignment.
- *
- * @param left
- *   The LValue (where to assign)
- * @param right
- *   The RValue (what to assign)
- * @param loc
- *   The source code location
- */
+/** Assigns [[right]] value to [[right]]. */
 case class AssignStmt(left: Expr, right: Expr, loc: Loc)
     extends StmtInNestedBlock:
   override def children: Iterable[AstNode] = List(left, right)
 
+/** Unused? */
 case object DirectWrite:
   def unapply(expr: Expr): Option[Identifier] = expr match
     case x: Identifier => Some(x)
     case _             => None
 
+/** Unused? */
 case object IndirectWrite:
   def unapply(expr: Expr): Option[Deref] = expr match
     case x: Deref => Some(x)
     case _        => None
 
+/** Unused? */
 case object DirectFieldWrite:
   def unapply(expr: Expr): Option[(Identifier, String, Loc)] = expr match
     case FieldAccess(record: Identifier, field, loc) =>
       Some((record, field, loc))
     case _ => None
 
+/** Unused? */
 case object IndirectFieldWrite:
   def unapply(expr: Expr): Option[(Deref, String, Loc)] = expr match
     case FieldAccess(record: Deref, field, loc) => Some((record, field, loc))
     case _                                      => None
 
+/** A block of statements */
 sealed trait Block extends Stmt:
   def body: List[Stmt]
 
@@ -234,7 +262,20 @@ case class NestedBlockStmt(body: List[StmtInNestedBlock], loc: Loc)
     extends Block
     with StmtInNestedBlock
 
+/**
+ * Represents a block of statements inside the function body.
+ *
+ * @param vars
+ *   Variable definitions
+ * @param stmts
+ *   Statements between variable definitions and return.
+ * @param ret
+ *   Return definition
+ * @param loc
+ *   The location
+ */
 case class FunBlockStmt(
+  // weird that there is basically a List[List[IdentifierDecl]] here...
   vars: List[VarStmt],
   stmts: List[StmtInNestedBlock],
   ret: ReturnStmt,
@@ -242,9 +283,21 @@ case class FunBlockStmt(
 ) extends Block:
   val body: List[Stmt] = vars ++ (stmts :+ ret)
 
+/** Return statement which returns [[expr]] */
 case class ReturnStmt(expr: Expr, loc: Loc) extends Stmt:
   override def children: Iterable[AstNode] = List(expr)
 
+/**
+ * If statement
+ *
+ * If [[guard]] != 0
+ *   - takes [[thenBranch]]
+ *   - and skips [[elseBranch]] if defined
+ *
+ * If [[guard]] == 0
+ *   - skips [[thenBranch]]
+ *   - and takes [[elseBranch]] if defined
+ */
 case class IfStmt(
   guard: Expr,
   thenBranch: StmtInNestedBlock,
@@ -254,15 +307,21 @@ case class IfStmt(
   override def children: Iterable[AstNode] =
     guard :: thenBranch :: elseBranch.map(x => List(x)).getOrElse(Nil)
 
+/**
+ * While statement.
+ *
+ * Takes [[block]] for as long as [[guard]] != 0. Skips [[block]] otherwise.
+ */
 case class WhileStmt(guard: Expr, block: StmtInNestedBlock, loc: Loc)
     extends StmtInNestedBlock:
   override def children: Iterable[AstNode] = List(guard, block)
 
+/** Writes [[expr]] to the standard output */
 case class OutputStmt(expr: Expr, loc: Loc) extends StmtInNestedBlock:
   override def children: Iterable[AstNode] = List(expr)
 
 /**
- * Function local variables declaration.
+ * Local variable declarations inside a function.
  *
  * @param decls
  *   The list of variable declarations.
@@ -272,8 +331,10 @@ case class OutputStmt(expr: Expr, loc: Loc) extends StmtInNestedBlock:
 case class VarStmt(decls: List[IdentifierDecl], loc: Loc) extends Stmt:
   override def children: Iterable[AstNode] = decls
 
+/** Declaration of an identifier with given [[name]] */
 case class IdentifierDecl(name: String, loc: Loc) extends Decl
 
+/** Function declaration with given [[name]], [[params]] and [[block]] */
 case class FunDecl(
   name: String,
   params: List[IdentifierDecl],

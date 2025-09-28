@@ -106,7 +106,7 @@ trait StringParsers extends Parsers:
       while i < in2.length && i < s.length && in2.charAt(i) == s.charAt(i) do
         i += 1
       if i == s.length then Accept(s, in2.drop(i))
-      else {
+      else
         val found =
           if i == in2.length then "end of input"
           else
@@ -115,7 +115,6 @@ trait StringParsers extends Parsers:
               .content
               .trim + "'"
         Reject("expected '" + s + "', got " + found, in)
-      }
     } label s"'$s'"
 
   def regex(r: Regex): Parser[String] =

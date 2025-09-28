@@ -2,8 +2,7 @@ package microc.analysis
 
 import microc.MicrocSupport
 import microc.ast.*
-import munit.FunSuite
-import munit.IgnoreSuite
+import munit.{FunSuite, IgnoreSuite}
 
 // 2. enable tests
 @IgnoreSuite

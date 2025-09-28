@@ -2,7 +2,7 @@ package microc.benchmark
 
 import microc.ExamplePrograms
 import microc.parser.*
-import microc.util.IOUtil.FilesOps
+import microc.util.IOUtil.readAll
 import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.Blackhole
 

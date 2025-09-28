@@ -5,17 +5,24 @@ import microc.util.IndentWriter
 
 import java.io.{StringWriter, Writer}
 
-class AstPrinter(indent: Option[Int] = Some(2)):
+/** Prints the AST */
+class AstPrinter(defaultIndent: Option[Int] = Some(2)):
 
-  def print(node: AstNode): String =
-    val sb: StringWriter = new StringWriter()
-    print(node, sb)
+  /** Prints the AST as a [[String]] */
+  def print(node: AstNode, customIndent: Option[Int] = defaultIndent): String =
+    val sb: StringWriter = StringWriter()
+    printTo(node, sb, customIndent)
     sb.toString
 
-  def print(node: AstNode, out: Writer): Unit =
-    visit(node, new IndentWriter(out, indent))
+  /** Writes the AST into given [[Writer]] */
+  def printTo(
+    node: AstNode,
+    out: Writer,
+    customIndent: Option[Int] = defaultIndent
+  ): Unit =
+    visit(node, IndentWriter(out, customIndent))
 
-  protected def visit(node: AstNode, out: IndentWriter): Unit =
+  private def visit(node: AstNode, out: IndentWriter): Unit =
     def comma(): Unit = out << ","
 
     node match

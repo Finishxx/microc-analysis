@@ -15,7 +15,7 @@ class JSONPrettyPrinter(indent: Option[Int] = None):
 
   private def sep(out: IndentWriter): Unit =
     out << ","
-    if indent.isDefined then out << NL
+    if indent.isDefined then out << NL // TODO: Not using out.indent seems buggy
 
   private def visit(json: JSON, out: IndentWriter): Unit = json match
     case JSONNum(v) =>
@@ -38,7 +38,7 @@ class JSONPrettyPrinter(indent: Option[Int] = None):
   def print(json: JSON, to: Writer): Unit =
     visit(json, new IndentWriter(to, indent))
 
-  def print(json: JSON, to: OutputStream): Unit =
+  def printTo(json: JSON, to: OutputStream): Unit =
     val stream = new OutputStreamWriter(to)
     print(json, stream)
     stream.flush()

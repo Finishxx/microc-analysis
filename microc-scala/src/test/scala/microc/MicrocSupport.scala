@@ -3,7 +3,7 @@ package microc
 import microc.analysis.{Declarations, SemanticAnalysis}
 import microc.ast.Program
 import microc.parser.Parser
-import microc.util.IOUtil.FilesOps
+import microc.util.IOUtil.readAll
 import microc.util.logger.{ConsoleLogger, Debug}
 import munit.Assertions.assertEquals
 import munit.Location

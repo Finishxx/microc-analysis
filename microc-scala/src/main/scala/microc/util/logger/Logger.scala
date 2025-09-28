@@ -32,8 +32,9 @@ class ConsoleLogger(out: Writer, minLevel: LogLevel) extends Logger:
       out.write(msg + NL)
       out.flush()
 
+/** TODO: How to use this? */
 class IndentLogger(parent: Logger, indent: Int) extends Logger:
-  var indentLevel: Int = 0
+  private var indentLevel: Int = 0
   override def log(level: LogLevel, msg: String): Unit =
     parent.log(level, " ".repeat(indentLevel * indent) + msg)
   def incLevel(): Unit = indentLevel += 1

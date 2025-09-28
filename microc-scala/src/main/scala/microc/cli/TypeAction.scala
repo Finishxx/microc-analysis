@@ -1,14 +1,11 @@
 package microc.cli
 
 import microc.ProgramException
-import microc.analysis.SemanticAnalysis
 import microc.parser.LLParser
-import microc.util.CharacterSets.NL
-import microc.util.IOUtil.InputStreamOpts
+import microc.util.IOUtil.readAll
 import microc.util.logger.{ConsoleLogger, Debug, NoopLogger}
 
 import java.io.*
-import scala.util.Using
 
 class TypeAction(
   program: InputStream,

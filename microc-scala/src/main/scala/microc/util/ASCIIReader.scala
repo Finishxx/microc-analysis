@@ -14,12 +14,11 @@ class ASCIIReader(reader: Reader) extends Reader:
       val r = reader.read()
 
       if r == -1 then empty = true
-      else {
+      else
         val src = (r.toString + NL).toCharArray
         if nchars + src.length <= len then
           Array.copy(src, 0, cbuf, nchars, src.length)
           nchars += src.length
-      }
 
     if nchars > 0 then nchars
     else -1

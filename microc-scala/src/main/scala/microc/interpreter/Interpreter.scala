@@ -4,9 +4,7 @@ import microc.ProgramException
 import microc.ast.*
 import microc.cli.Reporter
 
-import scala.collection.mutable
-import java.io.Reader
-import java.io.Writer
+import java.io.{Reader, Writer}
 
 /**
  * Values in microc programs

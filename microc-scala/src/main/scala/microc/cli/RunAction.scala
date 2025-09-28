@@ -1,12 +1,11 @@
 package microc.cli
 
 import microc.ProgramException
-import microc.analysis.{Declarations, SemanticAnalysis}
-import microc.ast.Program
+import microc.analysis.SemanticAnalysis
 import microc.interpreter.Interpreter
 import microc.parser.LLParser
 import microc.util.CharacterSets.NL
-import microc.util.IOUtil.InputStreamOpts
+import microc.util.IOUtil.readAll
 import microc.util.{ASCIIReader, ASCIIWriter}
 
 import java.io.*

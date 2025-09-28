@@ -8,43 +8,42 @@ import scala.compiletime.uninitialized
 /**
  * Tokens recognized by the microC grammar
  */
-sealed trait TokenType
-object TokenType:
+enum TokenType:
 
   // delimiters
-  case object LPAREN extends TokenType
-  case object RPAREN extends TokenType
-  case object LBRACE extends TokenType
-  case object RBRACE extends TokenType
-  case object COMMA extends TokenType
-  case object DOT extends TokenType
-  case object MINUS extends TokenType
-  case object PLUS extends TokenType
-  case object COLON extends TokenType
-  case object SEMICOLON extends TokenType
-  case object SLASH extends TokenType
-  case object STAR extends TokenType
-  case object EQUAL extends TokenType
-  case object EQUAL_EQUAL extends TokenType
-  case object GREATER extends TokenType
-  case object AND extends TokenType
-  case object ERROR extends TokenType
-  case object EOI extends TokenType
+  case LPAREN
+  case RPAREN
+  case LBRACE
+  case RBRACE
+  case COMMA
+  case DOT
+  case MINUS
+  case PLUS
+  case COLON
+  case SEMICOLON
+  case SLASH
+  case STAR
+  case EQUAL
+  case EQUAL_EQUAL
+  case GREATER
+  case AND
+  case ERROR
+  case EOI
 
   // literals
-  case object IDENTIFIER extends TokenType
-  case object NUMBER extends TokenType
+  case IDENTIFIER
+  case NUMBER
 
   // keywords
-  case object IF extends TokenType
-  case object ELSE extends TokenType
-  case object NULL extends TokenType
-  case object VAR extends TokenType
-  case object RETURN extends TokenType
-  case object WHILE extends TokenType
-  case object ALLOC extends TokenType
-  case object INPUT extends TokenType
-  case object OUTPUT extends TokenType
+  case IF
+  case ELSE
+  case NULL
+  case VAR
+  case RETURN
+  case WHILE
+  case ALLOC
+  case INPUT
+  case OUTPUT
 
 /**
  * Represents a parsed token.
@@ -68,8 +67,8 @@ private object Lexer:
  *   the source code to lex
  */
 class Lexer(input: String):
+  import microc.parser.TokenType.*
   import Lexer.*
-  import TokenType.*
 
   // start of the token
   private var start = 0
