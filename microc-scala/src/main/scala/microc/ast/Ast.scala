@@ -16,30 +16,13 @@ trait Loc extends Ordered[Loc]:
  */
 case class CodeLoc(line: Int, col: Int) extends Loc:
   override def toString: String = s"$line:$col"
-  
+
   override def compare(that: Loc): Int =
     val d = this.line - that.line
     if d == 0 then this.col - that.col else d
 
-enum BinaryOperator2(val operator: String):
-
-  override def toString: String = operator
-
-  case Plus extends BinaryOperator2("+")
-  case Minus extends BinaryOperator2("-")
-  case Times extends BinaryOperator2("*")
-  case Divide extends BinaryOperator2("/")
-  case Equal extends BinaryOperator2("==")
-  case GreaterThan extends BinaryOperator2(">")
-
-object BinaryOperator2:
-  def apply(s: String): BinaryOperator2 =
-    BinaryOperator2.values.find(_.operator == s).getOrElse(throw MatchError(s))
-
-enum BinaryOperator3:
-  def apply(s: String): BinaryOperator3 =
-    BinaryOperator3.valueOf(s) // Throws different exception than BinaryOperator
-
+/** A binary operator */
+enum BinaryOperator:
   // toString is automatic
   case +
   case -
@@ -47,36 +30,9 @@ enum BinaryOperator3:
   case /
   case ==
   case >
-
-/** A binary operator */
-sealed trait BinaryOperator
-
 object BinaryOperator:
-  def apply(s: String): BinaryOperator = s match
-    case "+"  => Plus
-    case "-"  => Minus
-    case "*"  => Times
-    case "/"  => Divide
-    case "==" => Equal
-    case ">"  => GreatThan
-
-case object Plus extends BinaryOperator:
-  override def toString: String = "+"
-
-case object Minus extends BinaryOperator:
-  override def toString: String = "-"
-
-case object Times extends BinaryOperator:
-  override def toString: String = "*"
-
-case object Divide extends BinaryOperator:
-  override def toString: String = "/"
-
-case object Equal extends BinaryOperator:
-  override def toString: String = "=="
-
-case object GreatThan extends BinaryOperator:
-  override def toString: String = ">"
+  def apply(s: String): BinaryOperator =
+    BinaryOperator.valueOf(s) // Throws different exception than BinaryOperator
 
 // ----------------------------------------------------------------------------
 // BASE NODES

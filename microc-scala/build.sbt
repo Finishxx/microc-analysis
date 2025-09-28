@@ -8,8 +8,8 @@ scalaVersion := "3.5.2"
 
 scalacOptions ++= Seq("-unchecked", "-deprecation", "-feature")
 
-libraryDependencies += "com.lihaoyi" %% "mainargs" % "0.4.0"
-libraryDependencies += "org.scalameta" %% "munit" % "0.7.29" % Test
+libraryDependencies += "com.lihaoyi" %% "mainargs" % "0.7.6"
+libraryDependencies += "org.scalameta" %% "munit" % "1.2.0" % Test
 
 testFrameworks += new TestFramework("munit.Framework")
 
@@ -62,10 +62,10 @@ buildInfoKeys := Seq[BuildInfoKey](
   version,
   BuildInfoKey.action("gitCommit") {
     val out = java.lang.Runtime
-      .getRuntime()
-      .exec("git rev-parse --short HEAD")
+      .getRuntime
+      .exec(Array("git", "rev-parse", "--short", "HEAD"))
       .inputReader()
-      .readLine();
+      .readLine()
     if (out != null) out.strip() else "000000"
   }
 )

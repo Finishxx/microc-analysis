@@ -3,6 +3,7 @@ package microc.util.json
 import microc.util.CharacterSets.NL
 import microc.util.Collections.*
 import microc.util.IndentWriter
+import microc.util.json.JSON.{JSONArr, JSONNum, JSONObj, JSONStr}
 
 import java.io.{OutputStream, OutputStreamWriter, Writer}
 

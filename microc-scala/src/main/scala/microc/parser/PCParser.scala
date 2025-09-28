@@ -4,6 +4,7 @@ import microc.ast
 import microc.ast.CodeLoc
 import microc.util.parsing.combinator.{CharInput, StringParsers}
 
+import scala.math.Fractional.Implicits.infixFractionalOps
 import scala.util.matching.Regex
 
 /**
@@ -88,16 +89,25 @@ class PCParser extends StringParsers with microc.parser.Parser:
     Deref | Ref | Input | Alloc | Null | PostfixExpr
 
   lazy val MultiplicativeExpr: Parser[ast.Expr] =
-    chainl1(UnaryExpr, binaryOp(ast.Times) | binaryOp(ast.Divide))
+    chainl1(
+      UnaryExpr,
+      binaryOp(ast.BinaryOperator.*) | binaryOp(ast.BinaryOperator./)
+    )
 
   lazy val AdditiveExpr: Parser[ast.Expr] =
-    chainl1(MultiplicativeExpr, binaryOp(ast.Plus) | binaryOp(ast.Minus))
+    chainl1(
+      MultiplicativeExpr,
+      binaryOp(ast.BinaryOperator.+) | binaryOp(ast.BinaryOperator.-)
+    )
 
   lazy val RelationalExpr: Parser[ast.Expr] =
-    chainl1(AdditiveExpr, binaryOp(ast.GreatThan))
+    chainl1(AdditiveExpr, binaryOp(ast.BinaryOperator.>))
 
   lazy val EqualityExpr: Parser[ast.Expr] =
-    chainl1(RelationalExpr, binaryOp(ast.Equal)) label "EqualityExpr"
+    chainl1(
+      RelationalExpr,
+      binaryOp(ast.BinaryOperator.==)
+    ) label "EqualityExpr"
 
   lazy val Expr: Parser[ast.Expr] =
     EqualityExpr withMessage (_ => "expected expression") label "Expr"

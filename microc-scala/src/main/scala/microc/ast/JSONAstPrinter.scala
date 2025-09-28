@@ -1,6 +1,7 @@
 package microc.ast
 
 import microc.util.json.*
+import microc.util.json.JSON.{JSONArr, JSONObj, JSONStr}
 
 class JSONAstPrinter:
   def serialize(v: Any): JSON = v match
