@@ -4,32 +4,24 @@ import microc.util.CharacterSets.NL
 
 import java.io.Reader
 
-class ASCIIReader(reader: Reader) extends Reader {
-  override def read(cbuf: Array[Char], off: Int, len: Int): Int = {
+class ASCIIReader(reader: Reader) extends Reader:
+  override def read(cbuf: Array[Char], off: Int, len: Int): Int =
     var nchars = 0
     var empty = false
 
     // UTF 5 chars + NL
-    while (nchars + 6 < len && !empty) {
+    while nchars + 6 < len && !empty do
       val r = reader.read()
 
-      if (r == -1) {
-        empty = true
-      } else {
+      if r == -1 then empty = true
+      else {
         val src = (r.toString + NL).toCharArray
-        if (nchars + src.length <= len) {
+        if nchars + src.length <= len then
           Array.copy(src, 0, cbuf, nchars, src.length)
           nchars += src.length
-        }
       }
-    }
 
-    if (nchars > 0) {
-      nchars
-    } else {
-      -1
-    }
-  }
+    if nchars > 0 then nchars
+    else -1
 
   override def close(): Unit = reader.close()
-}

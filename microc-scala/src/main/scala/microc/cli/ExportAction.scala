@@ -9,15 +9,19 @@ import microc.util.json.JSONPrettyPrinter
 import java.io.{InputStream, OutputStream}
 import scala.util.Using
 
-class ExportAction(input: InputStream, output: OutputStream, filename: Option[String], indent: Option[Int] = None)
-    extends Action {
+class ExportAction(
+  input: InputStream,
+  output: OutputStream,
+  filename: Option[String],
+  indent: Option[Int] = None
+) extends Action:
 
-  override def run(): Int = {
+  override def run(): Int =
     val parser = new LLParser
     val source = input.readAll()
     val reporter = new Reporter(source, filename)
 
-    try {
+    try
       val program = parser.parseProgram(source)
       val printer = new JSONAstPrinter
       val json = printer.serialize(program)
@@ -27,10 +31,7 @@ class ExportAction(input: InputStream, output: OutputStream, filename: Option[St
       }.get
 
       0
-    } catch {
+    catch
       case e: ProgramException =>
         System.err.println(e.format(reporter))
         1
-    }
-  }
-}

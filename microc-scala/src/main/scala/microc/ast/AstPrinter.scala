@@ -1,26 +1,24 @@
 package microc.ast
 
-import microc.util.Collections._
+import microc.util.Collections.*
 import microc.util.IndentWriter
 
 import java.io.{StringWriter, Writer}
 
-class AstPrinter(indent: Option[Int] = Some(2)) {
+class AstPrinter(indent: Option[Int] = Some(2)):
 
-  def print(node: AstNode): String = {
+  def print(node: AstNode): String =
     val sb: StringWriter = new StringWriter()
     print(node, sb)
     sb.toString
-  }
 
-  def print(node: AstNode, out: Writer): Unit = {
+  def print(node: AstNode, out: Writer): Unit =
     visit(node, new IndentWriter(out, indent))
-  }
 
-  protected def visit(node: AstNode, out: IndentWriter): Unit = {
+  protected def visit(node: AstNode, out: IndentWriter): Unit =
     def comma(): Unit = out << ","
 
-    node match {
+    node match
       case CallFuncExpr(targetFun, args, _) =>
         visit(targetFun, out)
         out << "("
@@ -129,6 +127,3 @@ class AstPrinter(indent: Option[Int] = Some(2)) {
 
       case Program(funs, _) =>
         funs.foreachSep(visit(_, out), out.nl().nl())
-    }
-  }
-}

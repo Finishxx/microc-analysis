@@ -1,5 +1,4 @@
 package microc.cli
 
-trait Action {
+trait Action:
   def run(): Int
-}

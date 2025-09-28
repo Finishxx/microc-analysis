@@ -1,1 +1,0 @@
-CallFunExpr(FieldAccess(Record([Identifier(x)[1:2],Identifier(f)[1:5]])[1:1],x)[1:7],[Identifier(y)[1:10]])[1:9]

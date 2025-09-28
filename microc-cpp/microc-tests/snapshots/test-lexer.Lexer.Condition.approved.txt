@@ -1,1 +1,0 @@
-[If(if)[1:1], LParen()[1:4], Identifier(x)[1:5], EqualEqual()[1:7], Identifier(y)[1:10], RParen()[1:11], LBrace()[1:13], Identifier(x)[1:15], Equal()[1:17], Number(0)[1:19], RBrace()[1:21], Else(else)[1:23], LBrace()[1:28], Identifier(x)[1:30], Equal()[1:32], Number(1)[1:34], RBrace()[1:36], Eof()[1:36]]

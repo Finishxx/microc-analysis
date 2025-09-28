@@ -3,45 +3,44 @@ package microc.util.parsing.combinator
 import scala.language.implicitConversions
 import scala.util.matching.Regex
 
-/** A character reader
-  *
-  * @param source
-  *   The underlying string
-  * @param start
-  *   The start index (inclusive) from the beginning of the underlying string
-  * @param end
-  *   The end index (exclusive) from the beginning of the underlying string
-  */
-class CharInput(source: String, val start: Int, val end: Int) extends CharSequence with FiniteInput { outer =>
+/**
+ * A character reader
+ *
+ * @param source
+ *   The underlying string
+ * @param start
+ *   The start index (inclusive) from the beginning of the underlying string
+ * @param end
+ *   The end index (exclusive) from the beginning of the underlying string
+ */
+class CharInput(source: String, val start: Int, val end: Int)
+    extends CharSequence
+    with FiniteInput:
+  outer =>
   def this(source: String) = this(source, 0, source.length)
-  private final val EOF = '\u001a'
+  final private val EOF = '\u001a'
 
   protected lazy val lineStarts: Array[Int] = genIndex
 
-  protected def genIndex: Array[Int] = {
+  protected def genIndex: Array[Int] =
     var lineStarts = List(0)
 
-    for (i <- 0 until source.length) {
-      if (
-        source.charAt(i) == '\n' ||
-        (source.charAt(i) == '\r' && (i == (source.length - 1) || source.charAt(i + 1) != '\n'))
-      ) {
-        lineStarts = (i + 1) :: lineStarts
-      }
-    }
+    for i <- 0 until source.length do
+      if source.charAt(i) == '\n' ||
+        (source.charAt(i) == '\r' && (i == (source.length - 1) || source.charAt(
+          i + 1
+        ) != '\n'))
+      then lineStarts = (i + 1) :: lineStarts
 
     (source.length :: lineStarts).reverse.toArray
-  }
 
-  protected lazy val line: Int = {
+  protected lazy val line: Int =
     var l = 0
     var h = lineStarts.length - 1
-    while (l + 1 < h) {
+    while l + 1 < h do
       val m = l + (h - l) / 2
-      if (start < lineStarts(m)) h = m else l = m
-    }
+      if start < lineStarts(m) then h = m else l = m
     l + 1
-  }
 
   protected lazy val col: Int = start - lineStarts(line - 1) + 1
 
@@ -49,7 +48,8 @@ class CharInput(source: String, val start: Int, val end: Int) extends CharSequen
 
   def content: String = source.substring(start, end)
 
-  override def charAt(index: Int): Char = if (isEmpty) EOF else source.charAt(start + index)
+  override def charAt(index: Int): Char =
+    if isEmpty then EOF else source.charAt(start + index)
 
   override def isEmpty: Boolean = end == start
 
@@ -58,22 +58,18 @@ class CharInput(source: String, val start: Int, val end: Int) extends CharSequen
   def drop(n: Int): CharInput = subSequence(n, length)
 
   override def subSequence(start: Int, end: Int): CharInput =
-    new CharInput(source, this.start + start, this.start + end) {
+    new CharInput(source, this.start + start, this.start + end):
       override protected lazy val lineStarts: Array[Int] = outer.lineStarts
-    }
 
   override def toString: String = s"CharInput('${charAt(0)}', $start, $length)"
-}
 
-object CharInput {
+object CharInput:
   implicit def apply(s: String): CharInput = new CharInput(s)
-}
 
-case class Position(line: Int, col: Int) {
+case class Position(line: Int, col: Int):
   override def toString: String = s"$line:$col"
-}
 
-trait StringParsers extends Parsers {
+trait StringParsers extends Parsers:
   override type Input = CharInput
 
   implicit def string2parser(s: String): Parser[String] = lit(s)
@@ -82,10 +78,12 @@ trait StringParsers extends Parsers {
   protected val whiteSpaceRegex: Option[Regex] = Some("""\s+""".r)
 
   protected def handleWhiteSpace(in: Input): Input = {
-    for {
+    for
       r <- whiteSpaceRegex
       m <- r.findPrefixMatchOf(in)
-    } yield handleWhiteSpace(in.drop(m.end)) // there can be more consecutive comments
+    yield handleWhiteSpace(
+      in.drop(m.end)
+    ) // there can be more consecutive comments
   }.getOrElse(in)
 
   lazy val cursor: Parser[Position] =
@@ -97,7 +95,7 @@ trait StringParsers extends Parsers {
   lazy val elem: Parser[Char] =
     Parser { in =>
       val in2 = handleWhiteSpace(in)
-      if (in2.isEmpty) Reject("expected a char, got end of input", in)
+      if in2.isEmpty then Reject("expected a char, got end of input", in)
       else Accept(in2.charAt(0), in2.drop(1))
     } label "a char"
 
@@ -105,17 +103,17 @@ trait StringParsers extends Parsers {
     Parser { in =>
       val in2 = handleWhiteSpace(in)
       var i = 0
-      while (i < in2.length && i < s.length && in2.charAt(i) == s.charAt(i)) {
+      while i < in2.length && i < s.length && in2.charAt(i) == s.charAt(i) do
         i += 1
-      }
-      if (i == s.length) {
-        Accept(s, in2.drop(i))
-      } else {
-        val found = if (i == in2.length) {
-          "end of input"
-        } else {
-          "'" + in2.subSequence(0, math.min(in2.length, s.length)).content.trim + "'"
-        }
+      if i == s.length then Accept(s, in2.drop(i))
+      else {
+        val found =
+          if i == in2.length then "end of input"
+          else
+            "'" + in2
+              .subSequence(0, math.min(in2.length, s.length))
+              .content
+              .trim + "'"
         Reject("expected '" + s + "', got " + found, in)
       }
     } label s"'$s'"
@@ -123,16 +121,16 @@ trait StringParsers extends Parsers {
   def regex(r: Regex): Parser[String] =
     Parser { in =>
       val in2 = handleWhiteSpace(in)
-      r.findPrefixMatchOf(in2) match {
+      r.findPrefixMatchOf(in2) match
         case Some(m) =>
           Accept(in2.subSequence(0, m.end).content, in2.drop(m.end))
         case None =>
-          val found = if (in2.isEmpty) "end of input" else "'" + in2.charAt(0) + "'"
+          val found =
+            if in2.isEmpty then "end of input" else "'" + in2.charAt(0) + "'"
           Reject(s"expected regex '$r', got " + found, in)
-      }
     } label s"'$r'"
 
-  override def parseAll[A](p: Parser[A], in: CharInput)(implicit ev: CharInput => FiniteInput): Result[A] = {
+  override def parseAll[A](p: Parser[A], in: CharInput)(implicit
+    ev: CharInput => FiniteInput
+  ): Result[A] =
     super.parseAll(p <~ "", in)(ev)
-  }
-}

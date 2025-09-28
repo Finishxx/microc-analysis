@@ -1,13 +1,13 @@
 package microc.analysis
 
 import microc.MicrocSupport
-import microc.ast._
+import microc.ast.*
 import munit.FunSuite
 import munit.IgnoreSuite
 
 // 2. enable tests
 @IgnoreSuite
-class SemanticAnalysisTest extends FunSuite with MicrocSupport {
+class SemanticAnalysisTest extends FunSuite with MicrocSupport:
   test("Basic test") {
     val Right(ds) = analyze(
       """
@@ -20,8 +20,14 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport {
     )
 
     assertEquals(ds.size, 2)
-    assertEquals(ds(Identifier("x", CodeLoc(4, 4))), IdentifierDecl("x", CodeLoc(3, 8)))
-    assertEquals(ds(Identifier("x", CodeLoc(5, 11))), IdentifierDecl("x", CodeLoc(3, 8)))
+    assertEquals(
+      ds(Identifier("x", CodeLoc(4, 4))),
+      IdentifierDecl("x", CodeLoc(3, 8))
+    )
+    assertEquals(
+      ds(Identifier("x", CodeLoc(5, 11))),
+      IdentifierDecl("x", CodeLoc(3, 8))
+    )
   }
 
   test("Identifier redefinition (function, function)") {
@@ -35,7 +41,11 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport {
         |   return 2;
         | }
         |""".stripMargin),
-      Left(List(SemanticError("identifier 'f' already declared (2:2)", CodeLoc(6, 2))))
+      Left(
+        List(
+          SemanticError("identifier 'f' already declared (2:2)", CodeLoc(6, 2))
+        )
+      )
     )
   }
 
@@ -51,7 +61,11 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport {
           |   return 1;
           | }
           |""".stripMargin),
-      Left(List(SemanticError("identifier 'f' already declared (2:2)", CodeLoc(7, 8))))
+      Left(
+        List(
+          SemanticError("identifier 'f' already declared (2:2)", CodeLoc(7, 8))
+        )
+      )
     )
   }
 
@@ -63,7 +77,11 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport {
           |   return 1;
           | }
           |""".stripMargin),
-      Left(List(SemanticError("identifier 'x' already declared (3:8)", CodeLoc(3, 12))))
+      Left(
+        List(
+          SemanticError("identifier 'x' already declared (3:8)", CodeLoc(3, 12))
+        )
+      )
     )
   }
 
@@ -75,7 +93,11 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport {
           |   return 1;
           | }
           |""".stripMargin),
-      Left(List(SemanticError("identifier 'x' already declared (2:4)", CodeLoc(3, 10))))
+      Left(
+        List(
+          SemanticError("identifier 'x' already declared (2:4)", CodeLoc(3, 10))
+        )
+      )
     )
   }
 
@@ -126,7 +148,9 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport {
           |   return 1;
           | }
           |""".stripMargin),
-      Left(List(SemanticError("cannot assign into rvalue 3[3:4]", CodeLoc(3, 6))))
+      Left(
+        List(SemanticError("cannot assign into rvalue 3[3:4]", CodeLoc(3, 6)))
+      )
     )
   }
 
@@ -138,7 +162,14 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport {
           |   return 1;
           | }
           |""".stripMargin),
-      Left(List(SemanticError("cannot assign into rvalue {x:1}.x[3:9]", CodeLoc(3, 12))))
+      Left(
+        List(
+          SemanticError(
+            "cannot assign into rvalue {x:1}.x[3:9]",
+            CodeLoc(3, 12)
+          )
+        )
+      )
     )
   }
 
@@ -160,11 +191,8 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport {
   // ------------------------------------------------------------------
 
   def analyze(code: String): Either[List[SemanticError], Declarations] =
-    try {
+    try
       val analysis = new SemanticAnalysis()
       val declarations = analysis.analyze(parseUnsafe(code))
       Right(declarations)
-    } catch {
-      case e: SemanticException => Left(e.errors)
-    }
-}
+    catch case e: SemanticException => Left(e.errors)

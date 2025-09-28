@@ -1,1 +1,0 @@
-Deref(FieldAccess(FieldAccess(Identifier(f)[1:2],a)[1:3],g)[1:5])[1:1]

@@ -2,8 +2,8 @@ package microc
 
 import scala.collection.Set
 
-package object parser {
-  object Keywords {
+package object parser:
+  object Keywords:
     val Alloc = "alloc"
     val Input = "input"
     val While = "while"
@@ -25,5 +25,3 @@ package object parser {
       Null,
       Output
     )
-  }
-}

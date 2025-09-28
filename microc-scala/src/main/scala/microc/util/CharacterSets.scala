@@ -1,7 +1,6 @@
 package microc.util
 
-object CharacterSets {
+object CharacterSets:
   val NL: String = System.lineSeparator()
 
   def isNewLine(ch: Char): Boolean = ch == '\n' || ch == '\r'
-}

@@ -1,1 +1,0 @@
-Program([FunDecl(f,[],FunBlockStmt([VarStmt([IdentifierDecl(x)[1:12]])[1:8]],[BlockStmt([])[1:16]],ReturnStmt(Number(1)[1:27])[1:20])[1:5])[1:1]])[1:1]

@@ -1,6 +1,6 @@
 package microc
 
-trait Examples {
+trait Examples:
   val ExampleMapInc: String = """
      | not_end(l) {
      |   var x;
@@ -80,6 +80,5 @@ trait Examples {
       |    return fib(n);
       |}
       |""".stripMargin
-}
 
 object Examples extends Examples

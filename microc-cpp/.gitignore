@@ -1,8 +1,0 @@
-/.cache/
-/.gdb_history
-/build/
-/microc-tests/snapshots/*.approved.txt.orig
-/microc-tests/snapshots/*.received.txt
-/compile_commands.json
-/uc-release
-/uc

@@ -1,39 +1,43 @@
 package microc.interpreter
 
 import microc.ProgramException
-import microc.ast._
+import microc.ast.*
 import microc.cli.Reporter
 
 import scala.collection.mutable
 import java.io.Reader
 import java.io.Writer
 
-/** Values in microc programs
-  */
+/**
+ * Values in microc programs
+ */
 sealed trait Val
 
-class Interpreter(program: Program, stdin: Reader, stdout: Writer) {
+class Interpreter(program: Program, stdin: Reader, stdout: Writer):
 
-  /** Interprets a program
-    *
-    * @param mainArgs
-    *   the arguments to the main function
-    * @return
-    *   the result of the main function
-    */
-  def run(mainArgs: List[Int]): Int = {
+  /**
+   * Interprets a program
+   *
+   * @param mainArgs
+   *   the arguments to the main function
+   * @return
+   *   the result of the main function
+   */
+  def run(mainArgs: List[Int]): Int =
     // TODO: 3. implement
     ???
-  }
-}
 
-case class ExecutionException(message: String, loc: Loc) extends ProgramException(message) {
-  override def format(reporter: Reporter): String = reporter.formatError("execution", message, loc)
-}
+case class ExecutionException(message: String, loc: Loc)
+    extends ProgramException(message):
+  override def format(reporter: Reporter): String =
+    reporter.formatError("execution", message, loc)
 
-object ExecutionException {
+object ExecutionException:
   def errorMissingMainFunction(program: Program): ExecutionException =
-    ExecutionException(s"Missing main function, declared functions are ${program.funs.map(_.name)}", program.loc)
+    ExecutionException(
+      s"Missing main function, declared functions are ${program.funs.map(_.name)}",
+      program.loc
+    )
 
   def errorIO(loc: Loc, cause: Throwable): ExecutionException =
     ExecutionException(s"I/O error ${cause.getMessage}", loc)
@@ -54,7 +58,10 @@ object ExecutionException {
     ExecutionException(s"Non-integer ($value) condition guard", loc)
 
   def errorNonIntReturn(fun: FunDecl): ExecutionException =
-    ExecutionException(s"Non-integer return from function ${fun.name}", fun.block.ret.expr.loc)
+    ExecutionException(
+      s"Non-integer return from function ${fun.name}",
+      fun.block.ret.expr.loc
+    )
 
   def errorNonIntOutput(loc: Loc, value: Val): ExecutionException =
     ExecutionException(s"Non-integer ($value) output", loc)
@@ -77,9 +84,15 @@ object ExecutionException {
   def errorNotAssignableExpression(expr: Expr): ExecutionException =
     ExecutionException(s"Expression is not assignable ($expr)", expr.loc)
 
-  def errorInvalidArgumentList(loc: Loc, fun: FunDecl, actual: Int): ExecutionException =
-    ExecutionException(s"Invalid argument list: expected ${fun.params.size}, got: $actual", loc)
+  def errorInvalidArgumentList(
+    loc: Loc,
+    fun: FunDecl,
+    actual: Int
+  ): ExecutionException =
+    ExecutionException(
+      s"Invalid argument list: expected ${fun.params.size}, got: $actual",
+      loc
+    )
 
   def errorDivByZero(loc: Loc): ExecutionException =
     ExecutionException(s"Division by zero", loc)
-}

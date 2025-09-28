@@ -15,7 +15,7 @@ import scala.compiletime.uninitialized
 @Measurement(iterations = 50, time = 1, timeUnit = TimeUnit.MILLISECONDS)
 @Fork(2)
 @State(Scope.Benchmark)
-class ParserBenchmark extends ExamplePrograms {
+class ParserBenchmark extends ExamplePrograms:
 
   @Param(Array("peg", "ll"))
   var parserType: String = uninitialized
@@ -23,9 +23,7 @@ class ParserBenchmark extends ExamplePrograms {
   def parser: Parser = Parser(parserType).get
 
   @Benchmark
-  def parseExamples(bh: Blackhole): Unit = {
+  def parseExamples(bh: Blackhole): Unit =
     ExamplePrograms.foreach { f =>
       bh.consume(parser.parseProgram(f.readAll()))
     }
-  }
-}

@@ -10,7 +10,7 @@ import scala.annotation.tailrec
 
 // TODO: 5. enable tests
 @munit.IgnoreSuite
-class InterpreterTest extends FunSuite with MicrocSupport with Examples {
+class InterpreterTest extends FunSuite with MicrocSupport with Examples:
 
   test("basic") {
     assertEquals(
@@ -56,7 +56,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
         "",
         List(1, 2, 3)
       ),
-      Left(ExecutionException("Invalid argument list: expected 2, got: 3", CodeLoc(2, 2)))
+      Left(
+        ExecutionException(
+          "Invalid argument list: expected 2, got: 3",
+          CodeLoc(2, 2)
+        )
+      )
     )
   }
 
@@ -73,7 +78,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
           | }
           |""".stripMargin
       ),
-      Left(ExecutionException("Invalid argument list: expected 2, got: 1", CodeLoc(7, 12)))
+      Left(
+        ExecutionException(
+          "Invalid argument list: expected 2, got: 1",
+          CodeLoc(7, 12)
+        )
+      )
     )
   }
 
@@ -90,7 +100,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
           | }
           |""".stripMargin
       ),
-      Left(ExecutionException("Invalid argument list: expected 2, got: 3", CodeLoc(7, 12)))
+      Left(
+        ExecutionException(
+          "Invalid argument list: expected 2, got: 3",
+          CodeLoc(7, 12)
+        )
+      )
     )
   }
 
@@ -249,7 +264,9 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
             |   return *x;
             | }
             |""".stripMargin),
-      Left(ExecutionException("Null-pointer pointer dereference", CodeLoc(5, 4)))
+      Left(
+        ExecutionException("Null-pointer pointer dereference", CodeLoc(5, 4))
+      )
     )
   }
 
@@ -293,7 +310,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
           |   return &x;
           | }
           |""".stripMargin),
-      Left(ExecutionException("Non-integer return from function main", CodeLoc(5, 11)))
+      Left(
+        ExecutionException(
+          "Non-integer return from function main",
+          CodeLoc(5, 11)
+        )
+      )
     )
   }
 
@@ -345,7 +367,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
             |   return r.x;
             | }
             |""".stripMargin),
-      Left(ExecutionException("Non-existing field (y) access in {x:1}", CodeLoc(5, 5)))
+      Left(
+        ExecutionException(
+          "Non-existing field (y) access in {x:1}",
+          CodeLoc(5, 5)
+        )
+      )
     )
   }
 
@@ -372,7 +399,9 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
             |   return r.x;
             | }
             |""".stripMargin),
-      Left(ExecutionException("Non-pointer (1) pointer dereference", CodeLoc(5, 6)))
+      Left(
+        ExecutionException("Non-pointer (1) pointer dereference", CodeLoc(5, 6))
+      )
     )
   }
 
@@ -431,7 +460,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
           |   return r.b;
           | }
           |""".stripMargin),
-      Left(ExecutionException("Non-existing field (b) access in {a:1}", CodeLoc(5, 5)))
+      Left(
+        ExecutionException(
+          "Non-existing field (b) access in {a:1}",
+          CodeLoc(5, 5)
+        )
+      )
     )
   }
 
@@ -447,7 +481,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
           | }
           |""".stripMargin
       ),
-      Left(ExecutionException("Nested records are not supported, use pointers", CodeLoc(5, 20)))
+      Left(
+        ExecutionException(
+          "Nested records are not supported, use pointers",
+          CodeLoc(5, 20)
+        )
+      )
     )
   }
 
@@ -667,28 +706,30 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples {
 
   case class Result(ret: Int, stdout: String = "", stdin: String = "")
 
-  def createInterpreter(program: Program, stdin: Reader, stdout: Writer): Interpreter = {
+  def createInterpreter(
+    program: Program,
+    stdin: Reader,
+    stdout: Writer
+  ): Interpreter =
     new Interpreter(program, stdin, stdout);
-  }
 
-  def run(code: String, input: String = "", mainArgs: List[Int] = Nil): Either[ExecutionException, Result] = {
+  def run(
+    code: String,
+    input: String = "",
+    mainArgs: List[Int] = Nil
+  ): Either[ExecutionException, Result] =
     val stdout = new StringWriter()
     val stdin = new StringReader(input)
     val program = parseUnsafe(code)
     val interpreter = createInterpreter(program, stdin, stdout)
 
-    @tailrec def readStdin(acc: StringBuilder = new StringBuilder): String = {
+    @tailrec def readStdin(acc: StringBuilder = new StringBuilder): String =
       val c = stdin.read()
-      if (c != -1) readStdin(acc.append(c))
+      if c != -1 then readStdin(acc.append(c))
       else acc.toString()
-    }
 
-    try {
+    try
       val status = interpreter.run(mainArgs)
       val unconsumedStdin = readStdin()
       Right(Result(status, stdout.toString.trim, unconsumedStdin))
-    } catch {
-      case e: ExecutionException => Left(e)
-    }
-  }
-}
+    catch case e: ExecutionException => Left(e)

@@ -5,10 +5,11 @@ import microc.ast
 import scala.annotation.tailrec
 import scala.compiletime.uninitialized
 
-/** Tokens recognized by the microC grammar
-  */
+/**
+ * Tokens recognized by the microC grammar
+ */
 sealed trait TokenType
-object TokenType {
+object TokenType:
 
   // delimiters
   case object LPAREN extends TokenType
@@ -44,31 +45,31 @@ object TokenType {
   case object ALLOC extends TokenType
   case object INPUT extends TokenType
   case object OUTPUT extends TokenType
-}
 
-/** Represents a parsed token.
-  *
-  * @param typ
-  *   the type of the token
-  * @param value
-  *   the actual string value
-  * @param loc
-  *   the token location
-  */
+/**
+ * Represents a parsed token.
+ *
+ * @param typ
+ *   the type of the token
+ * @param value
+ *   the actual string value
+ * @param loc
+ *   the token location
+ */
 case class Token(typ: TokenType, value: String, loc: ast.Loc)
 
-private object Lexer {
-  private final val EOICh = '\u001a'
-}
+private object Lexer:
+  final private val EOICh = '\u001a'
 
-/** A dead-simple imperative-style stateful lexer.
-  *
-  * @param input
-  *   the source code to lex
-  */
-class Lexer(input: String) {
-  import Lexer._
-  import TokenType._
+/**
+ * A dead-simple imperative-style stateful lexer.
+ *
+ * @param input
+ *   the source code to lex
+ */
+class Lexer(input: String):
+  import Lexer.*
+  import TokenType.*
 
   // start of the token
   private var start = 0
@@ -81,21 +82,20 @@ class Lexer(input: String) {
   // result
   private var tokens: List[Token] = Nil
 
-  /** Lex the source code and return the parsed tokens
-    *
-    * @return
-    *   the parsed tokens
-    */
-  def process(): List[Token] = {
-    while (!atTheEnd) {
+  /**
+   * Lex the source code and return the parsed tokens
+   *
+   * @return
+   *   the parsed tokens
+   */
+  def process(): List[Token] =
+    while !atTheEnd do
       start = offset
       scan()
-    }
     tokens.reverse
-  }
 
-  private def scan(): Unit = {
-    advance() match {
+  private def scan(): Unit =
+    advance() match
       case ' ' | '\t' | '\r' | '\n'  =>
       case '('                       => addToken(LPAREN)
       case ')'                       => addToken(RPAREN)
@@ -118,17 +118,16 @@ class Lexer(input: String) {
       case x if x.isDigit            => number()
       case x if isIdentifierStart(x) => identifier()
       case x                         => addToken(ERROR, x.toString)
-    }
-  }
 
   private def isIdentifierStart(ch: Char): Boolean = ch == '_' || ch.isLetter
 
-  private def isIdentifierPart(ch: Char): Boolean = ch == '_' || ch.isLetterOrDigit
+  private def isIdentifierPart(ch: Char): Boolean =
+    ch == '_' || ch.isLetterOrDigit
 
-  protected def identifier(): Unit = {
-    while (isIdentifierPart(peek)) advance()
+  protected def identifier(): Unit =
+    while isIdentifierPart(peek) do advance()
 
-    input.substring(start, offset) match {
+    input.substring(start, offset) match
       case Keywords.If     => addToken(IF)
       case Keywords.Else   => addToken(ELSE)
       case Keywords.Null   => addToken(NULL)
@@ -139,71 +138,63 @@ class Lexer(input: String) {
       case Keywords.Input  => addToken(INPUT)
       case Keywords.Output => addToken(OUTPUT)
       case _               => addToken(IDENTIFIER)
-    }
-  }
 
-  private def number(): Unit = {
-    while (peek.isDigit) advance()
+  private def number(): Unit =
+    while peek.isDigit do advance()
     addToken(NUMBER)
-  }
 
-  private def multiLineComment(): Unit = {
-    while (!atTheEnd && !(next('*') && next('/'))) advance()
-  }
+  private def multiLineComment(): Unit =
+    while !atTheEnd && !(next('*') && next('/')) do advance()
 
-  private def singleComment(): Unit = {
-    while (!atTheEnd && !next('\n')) advance()
-  }
+  private def singleComment(): Unit =
+    while !atTheEnd && !next('\n') do advance()
 
   // ----------------------------------------------------------------------------
   // LEXER HELPERS
   // ----------------------------------------------------------------------------
 
-  private def addToken(typ: TokenType, value: String = input.substring(start, offset)): Unit = {
+  private def addToken(
+    typ: TokenType,
+    value: String = input.substring(start, offset)
+  ): Unit =
     // the location is always the start of the token
     val loc = ast.CodeLoc(line, col - (offset - start))
     val token = Token(typ, value, loc)
     tokens = token :: tokens
-  }
 
-  private def peek: Char = if (atTheEnd) EOICh else input.charAt(offset)
+  private def peek: Char = if atTheEnd then EOICh else input.charAt(offset)
 
-  private def next(ch: Char): Boolean = {
-    if (atTheEnd) {
-      false
-    } else if (peek == ch) {
+  private def next(ch: Char): Boolean =
+    if atTheEnd then false
+    else if peek == ch then
       advance()
       true
-    } else {
-      false
-    }
-  }
+    else false
 
-  private def advance(): Char = {
+  private def advance(): Char =
     col += 1
     val x = input.charAt(offset)
-    if (x == '\n') {
+    if x == '\n' then
       line += 1
       col = 1
-    }
     offset += 1
     x
-  }
 
   private def atTheEnd: Boolean = offset >= input.length
-}
 
-/** A dead-simple LL(k) imperative-style recursive-descent parser for the MicroC grammar.
-  *
-  * Each public function corresponds to one of the grammar non-terminal.
-  *
-  * @param source
-  *   the source code
-  * @param tokens
-  *   the source code tokens
-  */
-class InternalLLParser(source: String, tokens: List[Token]) {
-  import TokenType._
+/**
+ * A dead-simple LL(k) imperative-style recursive-descent parser for the MicroC
+ * grammar.
+ *
+ * Each public function corresponds to one of the grammar non-terminal.
+ *
+ * @param source
+ *   the source code
+ * @param tokens
+ *   the source code tokens
+ */
+class InternalLLParser(source: String, tokens: List[Token]):
+  import TokenType.*
 
   // ----------------------------------------------------------------------------
   // PARSER STATE
@@ -219,13 +210,12 @@ class InternalLLParser(source: String, tokens: List[Token]) {
   // ----------------------------------------------------------------------------
 
   // Identifier = IDENTIFIER
-  def Identifier(): ast.Identifier = advance() match {
+  def Identifier(): ast.Identifier = advance() match
     case Token(IDENTIFIER, v, l) => ast.Identifier(v, l)
-    case x                       => error(s"expected identifier, got '${x.value}'", x)
-  }
+    case x => error(s"expected identifier, got '${x.value}'", x)
 
   // Number = [ '-' ] NUMBER
-  def Number(): ast.Number = advance() match {
+  def Number(): ast.Number = advance() match
     case Token(NUMBER, v, l) =>
       ast.Number(v.toInt, l)
     case x if x.typ == MINUS =>
@@ -234,34 +224,30 @@ class InternalLLParser(source: String, tokens: List[Token]) {
       ast.Number(-num.value.toInt, x.loc)
     case x =>
       error(s"expected number, got '${x.value}'", x)
-  }
 
   // Field = Id ':' Expr
-  def Field(): ast.RecordField = {
+  def Field(): ast.RecordField =
     val id = Identifier()
     consume(COLON, "expected ':' after field name")
     val expr = Expr()
     ast.RecordField(id.name, expr, id.loc)
-  }
 
   // Paren = '(' Expr ')'
-  def Paren(): ast.Expr = {
+  def Paren(): ast.Expr =
     consume(LPAREN, "expected '('")
     val expr = Expr()
     consume(RPAREN, "expected ')' after expression")
     expr
-  }
 
   // Record = '{' [ Field { ',' Field } ] '}'
-  def Record(): ast.Record = {
+  def Record(): ast.Record =
     val op = consume(LBRACE, "Expected '{' for record definition")
     val fields = repsep(Field(), COMMA, RBRACE)
     consume(RBRACE, "Expected '}' after record definition")
     ast.Record(fields, op.loc)
-  }
 
   // PrimaryExpr = Number | Identifier | Record | Paren
-  def PrimaryExpr(): ast.Expr = peekType match {
+  def PrimaryExpr(): ast.Expr = peekType match
     case MINUS | NUMBER => Number()
     case IDENTIFIER     => Identifier()
     case LPAREN         => Paren()
@@ -269,13 +255,12 @@ class InternalLLParser(source: String, tokens: List[Token]) {
     case _ =>
       val x = advance()
       error(s"expected expression, got '${x.value}'", x)
-  }
 
   // PostfixExpr = PrimaryExpr { FieldAccess | Call }
   // FieldAccess = '.' Identifier
   //        Call = '(' [ Expr { ',' Expr } ] ')'
-  def PostfixExpr(): ast.Expr = {
-    @tailrec def loop(expr: ast.Expr): ast.Expr = peekType match {
+  def PostfixExpr(): ast.Expr =
+    @tailrec def loop(expr: ast.Expr): ast.Expr = peekType match
       case DOT =>
         val op = advance()
         val id = Identifier()
@@ -287,10 +272,8 @@ class InternalLLParser(source: String, tokens: List[Token]) {
         loop(ast.CallFuncExpr(expr, args, op.loc))
       case _ =>
         expr
-    }
 
     loop(PrimaryExpr())
-  }
 
   // UnaryExpr = Deref | Ref | Input | Alloc | Null | PostfixExpr
   //     Deref = '*' UnaryExpr
@@ -298,7 +281,7 @@ class InternalLLParser(source: String, tokens: List[Token]) {
   //     Input = 'input'
   //     Alloc = 'alloc' Expr
   //      Null = 'null'
-  def UnaryExpr(): ast.Expr = peekType match {
+  def UnaryExpr(): ast.Expr = peekType match
     case STAR =>
       val t = advance()
       ast.Deref(UnaryExpr(), t.loc)
@@ -315,7 +298,6 @@ class InternalLLParser(source: String, tokens: List[Token]) {
       val t = advance()
       ast.Null(t.loc)
     case _ => PostfixExpr()
-  }
 
   // MultiplicativeExpr = UnaryExpr { ('*' | '/') UnaryExpr }
   def MultiplicativeExpr(): ast.Expr = binaryOp(UnaryExpr, STAR, SLASH)
@@ -333,51 +315,45 @@ class InternalLLParser(source: String, tokens: List[Token]) {
   def Expr(): ast.Expr = EqualityExpr()
 
   // AssignmentStmt = Expr '=' Expr ';'
-  def AssignmentStmt(): ast.AssignStmt = {
+  def AssignmentStmt(): ast.AssignStmt =
     val left = Expr()
     val op = consume(EQUAL, "expected '='")
     val right = Expr()
     consume(SEMICOLON, "expected ';' after assignment")
     ast.AssignStmt(left, right, op.loc)
-  }
 
   // OutputStmt = 'output' Expr ';'
-  def OutputStmt(): ast.OutputStmt = {
+  def OutputStmt(): ast.OutputStmt =
     val op = consume(OUTPUT, s"expected '${Keywords.Output}'")
     val expr = Expr()
     consume(SEMICOLON, "expected ';' after output statement")
     ast.OutputStmt(expr, op.loc)
-  }
 
   // WhileStmt = 'while' '(' Expr ')' Stmt
-  def WhileStmt(): ast.WhileStmt = {
+  def WhileStmt(): ast.WhileStmt =
     val op = consume(WHILE, s"expected '${Keywords.While}'")
     consume(LPAREN, "expected '(' after while statement")
     val guard = Expr()
     consume(RPAREN, "expected ')' after expression")
     val body = Stmt()
     ast.WhileStmt(guard, body, op.loc)
-  }
 
   // IfStmt = 'if' '(' Expr ')' Stmt [ 'else' Stmt ]
-  def IfStmt(): ast.IfStmt = {
+  def IfStmt(): ast.IfStmt =
     val op = consume(IF, s"expected '${Keywords.If}'")
     consume(LPAREN, "expected '(' after if statement")
     val guard = Expr()
     consume(RPAREN, "expected ')' after expression")
     val thenBranch = Stmt()
-    val elseBranch = if (peekType == ELSE) {
+    val elseBranch = if peekType == ELSE then
       advance()
       Some(Stmt())
-    } else {
-      None
-    }
+    else None
 
     ast.IfStmt(guard, thenBranch, elseBranch, op.loc)
-  }
 
   // Stmt = OutputStmt | WhileStmt | IfStmt | '{' { Stmt } '}' | AssignmentStmt
-  def Stmt(): ast.StmtInNestedBlock = peekType match {
+  def Stmt(): ast.StmtInNestedBlock = peekType match
     case OUTPUT => OutputStmt()
     case WHILE  => WhileStmt()
     case IF     => IfStmt()
@@ -385,7 +361,7 @@ class InternalLLParser(source: String, tokens: List[Token]) {
       // it could be a block or an assignment, cf. `{x:1}.x = 1`
       // which is btw incorrect (assignment to rvalue)
       // but that's job of the semantic analysis
-      peekType(3) match {
+      peekType(3) match
         case COLON =>
           AssignmentStmt()
         case _ =>
@@ -393,137 +369,123 @@ class InternalLLParser(source: String, tokens: List[Token]) {
           val stmts = rep(Stmt(), peekType == RBRACE)
           consume(RBRACE, "expected '}' to close the block")
           ast.NestedBlockStmt(stmts, lbrace.loc)
-      }
     case _ => AssignmentStmt()
-  }
 
   // VarStmt = 'var' IdentifierDecl { ',' IdentifierDecl } ';'
-  def VarStmt(): ast.VarStmt = {
+  def VarStmt(): ast.VarStmt =
     val op = consume(VAR, s"expected '${Keywords.Var}'")
     val vars = repsep(IdentifierDecl(), COMMA, SEMICOLON)
-    if (vars.isEmpty) error("expected variable declarations", op)
+    if vars.isEmpty then error("expected variable declarations", op)
     consume(SEMICOLON, "expected ';' after variable declarations")
     ast.VarStmt(vars, op.loc)
-  }
 
   // ReturnStmt = 'return' Expr ';'
-  def ReturnStmt(): ast.ReturnStmt = {
+  def ReturnStmt(): ast.ReturnStmt =
     val op = consume(RETURN, s"expected '${Keywords.Return}'")
     val expr = Expr()
     consume(SEMICOLON, "expected ';' after function return")
     ast.ReturnStmt(expr, op.loc)
-  }
 
   // FunBlockStmt = '{' { VarStmt } { Stmt } ReturnStmt '}'
-  def FunBlockStmt(): ast.FunBlockStmt = {
+  def FunBlockStmt(): ast.FunBlockStmt =
     val lbrace = consume(LBRACE, "expected '{' after function header")
     val vars = rep(VarStmt(), peekType != VAR)
     val body = rep(Stmt(), peekType == RETURN)
     val ret = ReturnStmt()
     consume(RBRACE, "expected '}' after function definition")
     ast.FunBlockStmt(vars, body, ret, lbrace.loc)
-  }
 
   // ----------------------------------------------------------------------------
   // DECLARATIONS
   // ----------------------------------------------------------------------------
 
   // IdentifierDecl = Identifier
-  def IdentifierDecl(): ast.IdentifierDecl = {
+  def IdentifierDecl(): ast.IdentifierDecl =
     val id = Identifier()
     ast.IdentifierDecl(id.name, id.loc)
-  }
 
   // FunDecl = Identifier '(' [ IdentifierDecl { ',' IdentifierDecl } ] ')' FunBlockStmt
-  def FunDecl(): ast.FunDecl = {
+  def FunDecl(): ast.FunDecl =
     val id = Identifier()
     consume(LPAREN, "expected '(' after function name")
     val params = repsep(IdentifierDecl(), COMMA, RPAREN)
     consume(RPAREN, "expected ')' after function list")
     val body = FunBlockStmt()
     ast.FunDecl(id.name, params, body, id.loc)
-  }
 
   // Program = { FunDecl }
-  def Program(): ast.Program = {
+  def Program(): ast.Program =
     ast.Program(rep(FunDecl(), atTheEnd), ast.CodeLoc(1, 1))
-  }
 
   // ----------------------------------------------------------------------------
   // PARSER HELPERS
   // ----------------------------------------------------------------------------
 
-  private def binaryOp(operand: () => ast.Expr, operators: TokenType*): ast.Expr = {
-    @tailrec def loop(left: ast.Expr): ast.Expr = peekType match {
+  private def binaryOp(
+    operand: () => ast.Expr,
+    operators: TokenType*
+  ): ast.Expr =
+    @tailrec def loop(left: ast.Expr): ast.Expr = peekType match
       case x if operators.contains(x) =>
         val op = advance()
         val right = operand()
-        val expr = ast.BinaryOp(ast.BinaryOperator(op.value), left, right, op.loc)
+        val expr =
+          ast.BinaryOp(ast.BinaryOperator(op.value), left, right, op.loc)
         loop(expr)
       case _ => left
-    }
 
     loop(operand())
-  }
 
-  private def rep[T](elem: => T, until: => Boolean): List[T] = {
-    @tailrec def loop(elems: List[T]): List[T] = if (!until) loop(elem :: elems) else elems.reverse
+  private def rep[T](elem: => T, until: => Boolean): List[T] =
+    @tailrec def loop(elems: List[T]): List[T] =
+      if !until then loop(elem :: elems) else elems.reverse
 
     loop(Nil)
-  }
 
-  private def repsep[T](elem: => T, sep: TokenType, until: TokenType): List[T] = {
-    @tailrec def loop(elems: List[T]): List[T] = peekType match {
+  private def repsep[T](elem: => T, sep: TokenType, until: TokenType): List[T] =
+    @tailrec def loop(elems: List[T]): List[T] = peekType match
       case `sep` =>
         advance()
         loop(elem :: elems)
       case _ => elems.reverse
-    }
 
-    if (peekType != until) loop(elem :: Nil) else Nil
-  }
+    if peekType != until then loop(elem :: Nil) else Nil
 
-  private def advance(): Token = _next match {
+  private def advance(): Token = _next match
     case Nil => _prev
     case x :: xs =>
       _prev = x
       _next = xs
       x
-  }
 
   private def peekType: TokenType = peek.typ
 
   private def peekType(k: Int): TokenType =
     _next.drop(k - 1).headOption.map(_.typ).getOrElse(EOI)
 
-  private def peek: Token = {
-    if (atTheEnd) _prev
+  private def peek: Token =
+    if atTheEnd then _prev
     else _next.head
-  }
 
-  private def consume(value: TokenType, msg: String): Token = peekType match {
+  private def consume(value: TokenType, msg: String): Token = peekType match
     case `value` => advance()
     case _       => error(msg, peek)
-  }
 
   private def atTheEnd: Boolean = _next.isEmpty
 
-  protected def error(msg: String, token: Token): Nothing = {
+  protected def error(msg: String, token: Token): Nothing =
     throw ParseException(msg, token.loc)
-  }
-}
 
-class LLParser extends microc.parser.Parser {
+class LLParser extends microc.parser.Parser:
 
-  private def doParse[T](source: String, p: InternalLLParser => T): T = {
+  private def doParse[T](source: String, p: InternalLLParser => T): T =
     val lexer = new Lexer(source)
     val parser = new InternalLLParser(source, lexer.process())
     p(parser)
-  }
 
-  override def parseProgram(source: String): ast.Program = doParse(source, _.Program())
+  override def parseProgram(source: String): ast.Program =
+    doParse(source, _.Program())
 
   override def parseExpr(source: String): ast.Expr = doParse(source, _.Expr())
 
   override def parseStmt(source: String): ast.Stmt = doParse(source, _.Stmt())
-}
