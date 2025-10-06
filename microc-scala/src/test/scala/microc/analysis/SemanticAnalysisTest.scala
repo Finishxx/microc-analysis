@@ -4,8 +4,6 @@ import microc.MicrocSupport
 import microc.ast.*
 import munit.{FunSuite, IgnoreSuite}
 
-// 2. enable tests
-@IgnoreSuite
 class SemanticAnalysisTest extends FunSuite with MicrocSupport:
   test("Basic test") {
     val Right(ds) = analyze(

@@ -1,9 +1,14 @@
 package microc.analysis
 
+import cats.data.Validated
+import cats.data.Validated.{Invalid, Valid}
+import cats.kernel.Semigroup
+import cats.syntax.all.*
 import microc.ProgramException
-import microc.ast.{Decl, Loc, Program}
+import microc.ast.*
 import microc.cli.Reporter
 import microc.util.CharacterSets.NL
+import cats.data.State
 
 import scala.collection.immutable.Map
 
@@ -23,17 +28,34 @@ case class SemanticException(errors: List[SemanticError])
  *
  * It checks the following:
  *   - Use of undeclared identifiers.
+ *     - On identifier use, looks for the identifier in current environment
  *   - Duplicate identifiers. note: there is a single namespace (shared by both
  *     functions and identifiers)
+ *     - On encountering a declarations checks the environment for duplicates
  *   - Duplicate record field names.
+ *     - Inside record node checks for duplicates
  *   - Assignment to a function.
+ *     - On encountering assignment checks that the Decl is not a FunDecl
  *   - Getting address of a function.
+ *     - Is forbidden
+ *   - Cannot assign to a rvalue
+ *     - Check during assignments
+ *   - Cannot add new fields to existing records
+ *     - Records fields need to be in the environment or something???
+ *   - Nested records are not allowed
+ *     - Check on record definition???
  *
  * The result is a map of declarations, i.e., a map of identifiers to their
  * declarations.
  */
 class SemanticAnalysis:
+  /** Local environment being analyzed */
   type Env = Map[String, Decl]
+  object Env:
+    def empty: Env = Map.empty
+
+  type SemanticState[A] = State[Env, Validated[List[SemanticError], A]]
+
 
   /**
    * Performs semantic analysis on the given program
@@ -45,4 +67,91 @@ class SemanticAnalysis:
    *   checks.
    */
   def analyze(program: Program): Declarations =
-    ??? // TODO 1: implement the analysis (cf. class doc)
+    analyzeNode(program)(Env.empty).valueOr(e => throw SemanticException(e))
+
+  /**
+   * Building up the environment and collecting results along the way.
+   *
+   * Warning: At the moment the environment is only propagating down, which is
+   * wrong.
+   *
+   * Other way would be to first try to collect any SemanticErrors and then do
+   * another pass and collect Declarations. This would split the logic for
+   * propagating environment and checking semantics from building the
+   * Declarations
+   */
+  def analyzeNode(
+    node: AstNode
+  ): Env => Validated[List[SemanticError], Declarations] =
+    env =>
+      node match
+        case expr: Expr =>
+          expr match
+            case Null(loc)          => ok
+            case Number(value, loc) => ok
+            case Identifier(name, loc) =>
+              if env.contains(name) then ok
+              else undeclaredIdentifier(name, expr.loc)
+
+            case BinaryOp(operator, left, right, loc) =>
+              analyzeNode(left)(env) |+| analyzeNode(right)(env)
+
+            case CallFuncExpr(targetFun, args, loc) =>
+              val targetRes = analyzeNode(targetFun)(env)
+              val argRes =
+                args.traverse(arg => analyzeNode(arg)(env)).map(_.combineAll)
+              targetRes |+| argRes
+
+            case Input(loc)       => ok
+            case Alloc(expr, loc) => analyzeNode(expr)(env)
+            case VarRef(id, loc) =>
+              if env.contains(id.name) then ok
+              else undeclaredIdentifier(id.name, expr.loc)
+
+            case Deref(pointer, loc)             => analyzeNode(pointer)(env)
+            case Record(fields, loc)             => ???
+            case FieldAccess(record, field, loc) => ???
+        case stmt: Stmt =>
+          stmt match
+            case block: StmtInNestedBlock => ???
+            case block: Block             => ???
+            case ReturnStmt(expr, loc)    => ???
+            case VarStmt(decls, loc)      => ???
+        case decl: Decl =>
+          decl match
+            case IdentifierDecl(name, loc)         => ???
+            case FunDecl(name, params, block, loc) => ???
+        case RecordField(name, expr, loc) => ???
+        case Program(funs, loc)           => ???
+
+  // Helpers for succinct error reporting
+
+  private def ok: Valid[Declarations] =
+    Valid(Map.empty)
+
+  private def decl(identifier: Identifier, decl: Decl): Valid[Declarations] =
+    Valid(Map(identifier -> decl))
+
+  private def undeclaredIdentifier(
+    name: String,
+    loc: Loc
+  ): Invalid[List[SemanticError]] =
+    Invalid(
+      List(
+        SemanticError(
+          s"identifier '$name' not declared",
+          loc
+        )
+      )
+    )
+
+// Just cats things
+
+implicit val declSemigroup: Semigroup[Decl] = (x: Decl, y: Decl) =>
+  if x != y then
+    // Should never happen
+    throw Exception("One location in source code points to two declarations")
+  else x
+// define how to combine two Decl instances
+// e.g., choose one, merge fields, or raise error for duplicates
+// If merging doesn't make sense, pick one or throw an error
