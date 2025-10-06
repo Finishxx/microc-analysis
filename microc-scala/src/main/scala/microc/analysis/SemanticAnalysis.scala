@@ -115,15 +115,41 @@ class SemanticAnalysis:
               if env.contains(id.name) then ok
               else undeclaredIdentifier(id.name, expr.loc)
 
-          case Deref(pointer, loc)             => analyzeNode(pointer)
-          case Record(fields, loc)             => ???
-          case FieldAccess(record, field, loc) => ???
+          case Deref(pointer, loc) => analyzeNode(pointer)
+          case Record(fields, loc) =>
+            // x = {a: 1, b: 2, a: 1};
+            // "duplicate field name 'a'"
+            val duplicates = fields
+              .groupBy(_.name)
+              .collect {
+                case (str, occurrences) if occurrences.size > 1 => occurrences
+              }
+              .toList
+            val dupRes = if duplicates.size < 1 then ok
+            duplicateFields(duplicates.map(_.head))
+
+            // x = {a: {b: 1}};
+            // "nested record are not allowed"
+
+            ???
+          case FieldAccess(record, field, loc) =>
+            ???
       case stmt: Stmt =>
         stmt match
-          case block: StmtInNestedBlock => ???
-          case block: Block             => ???
-          case ReturnStmt(expr, loc)    => ???
-          case VarStmt(decls, loc)      => ???
+          case block: StmtInNestedBlock =>
+            block match
+              case AssignStmt(left, right, loc) =>
+                // {x:1}.x = 3;
+                // 3 = 3;
+                // f = x;
+                ???
+              case NestedBlockStmt(body, loc)                 => ???
+              case IfStmt(guard, thenBranch, elseBranch, loc) => ???
+              case WhileStmt(guard, block, loc)               => ???
+              case OutputStmt(expr, loc)                      => ???
+          case block: Block          => ???
+          case ReturnStmt(expr, loc) => ???
+          case VarStmt(decls, loc)   => ???
       case decl: Decl =>
         decl match
           case IdentifierDecl(name, loc)         => ???
@@ -149,6 +175,16 @@ class SemanticAnalysis:
           s"identifier '$name' not declared",
           loc
         )
+      )
+    )
+  private def duplicateFields(
+    duplicates: List[RecordField]
+  ): Invalid[List[SemanticError]] =
+    Invalid(
+      for duplicate <- duplicates
+      yield SemanticError(
+        s"duplicate occurence of '${duplicate.name}'",
+        duplicate.loc
       )
     )
 
