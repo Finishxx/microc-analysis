@@ -1,14 +1,13 @@
 package microc.analysis
 
-import cats.data.Validated
 import cats.data.Validated.{Invalid, Valid}
+import cats.data.{State, Validated}
 import cats.kernel.Semigroup
 import cats.syntax.all.*
 import microc.ProgramException
 import microc.ast.*
 import microc.cli.Reporter
 import microc.util.CharacterSets.NL
-import cats.data.State
 
 import scala.collection.immutable.Map
 
@@ -56,7 +55,6 @@ class SemanticAnalysis:
 
   type SemanticState[A] = State[Env, Validated[List[SemanticError], A]]
 
-
   /**
    * Performs semantic analysis on the given program
    * @param program
@@ -67,7 +65,10 @@ class SemanticAnalysis:
    *   checks.
    */
   def analyze(program: Program): Declarations =
-    analyzeNode(program)(Env.empty).valueOr(e => throw SemanticException(e))
+    analyzeNode(program)
+      .runA(Env.empty)
+      .value
+      .valueOr(e => throw SemanticException(e))
 
   /**
    * Building up the environment and collecting results along the way.
@@ -82,47 +83,53 @@ class SemanticAnalysis:
    */
   def analyzeNode(
     node: AstNode
-  ): Env => Validated[List[SemanticError], Declarations] =
-    env =>
-      node match
-        case expr: Expr =>
-          expr match
-            case Null(loc)          => ok
-            case Number(value, loc) => ok
-            case Identifier(name, loc) =>
+  ): State[Env, Validated[List[SemanticError], Declarations]] =
+    node match
+      case expr: Expr =>
+        expr match
+          case Null(loc)          => State.pure(ok)
+          case Number(value, loc) => State.pure(ok)
+          case Identifier(name, loc) =>
+            for env <- State.get
+            yield
               if env.contains(name) then ok
               else undeclaredIdentifier(name, expr.loc)
 
-            case BinaryOp(operator, left, right, loc) =>
-              analyzeNode(left)(env) |+| analyzeNode(right)(env)
+          case BinaryOp(operator, left, right, loc) =>
+            for
+              left <- analyzeNode(left)
+              right <- analyzeNode(right)
+            yield left |+| right
 
-            case CallFuncExpr(targetFun, args, loc) =>
-              val targetRes = analyzeNode(targetFun)(env)
-              val argRes =
-                args.traverse(arg => analyzeNode(arg)(env)).map(_.combineAll)
-              targetRes |+| argRes
+          case CallFuncExpr(targetFun, args, loc) =>
+            for
+              targetRes <- analyzeNode(targetFun)
+              argRes <- args.traverse(arg => analyzeNode(arg)).map(_.combineAll)
+            yield targetRes |+| argRes
 
-            case Input(loc)       => ok
-            case Alloc(expr, loc) => analyzeNode(expr)(env)
-            case VarRef(id, loc) =>
+          case Input(loc)       => State.pure(ok)
+          case Alloc(expr, loc) => analyzeNode(expr)
+          case VarRef(id, loc) =>
+            for env <- State.get
+            yield
               if env.contains(id.name) then ok
               else undeclaredIdentifier(id.name, expr.loc)
 
-            case Deref(pointer, loc)             => analyzeNode(pointer)(env)
-            case Record(fields, loc)             => ???
-            case FieldAccess(record, field, loc) => ???
-        case stmt: Stmt =>
-          stmt match
-            case block: StmtInNestedBlock => ???
-            case block: Block             => ???
-            case ReturnStmt(expr, loc)    => ???
-            case VarStmt(decls, loc)      => ???
-        case decl: Decl =>
-          decl match
-            case IdentifierDecl(name, loc)         => ???
-            case FunDecl(name, params, block, loc) => ???
-        case RecordField(name, expr, loc) => ???
-        case Program(funs, loc)           => ???
+          case Deref(pointer, loc)             => analyzeNode(pointer)
+          case Record(fields, loc)             => ???
+          case FieldAccess(record, field, loc) => ???
+      case stmt: Stmt =>
+        stmt match
+          case block: StmtInNestedBlock => ???
+          case block: Block             => ???
+          case ReturnStmt(expr, loc)    => ???
+          case VarStmt(decls, loc)      => ???
+      case decl: Decl =>
+        decl match
+          case IdentifierDecl(name, loc)         => ???
+          case FunDecl(name, params, block, loc) => ???
+      case RecordField(name, expr, loc) => ???
+      case Program(funs, loc)           => ???
 
   // Helpers for succinct error reporting
 
