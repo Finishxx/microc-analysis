@@ -18,7 +18,7 @@ object SemanticError:
 
   def invalid(errors: List[SemanticError]): Invalid[List[SemanticError]] =
     Invalid(errors)
-    
+
 case class SemanticError(msg: String, loc: Loc)
 
 case class SemanticException(errors: List[SemanticError])
@@ -189,12 +189,25 @@ class SemanticAnalysis:
 
               case NestedBlockStmt(body, loc) =>
                 body.traverse(analyzeNode(_)).map(_.combineAll)
-              case IfStmt(guard, thenBranch, elseBranch, loc) => ???
-              case WhileStmt(guard, block, loc)               => ???
-              case OutputStmt(expr, loc)                      => ???
+              case IfStmt(guard, thenBranch, elseBranch, loc) =>
+                for
+                  g <- analyzeNode(guard)
+                  t <- analyzeNode(thenBranch)
+                  e <- elseBranch.map(analyzeNode(_)).getOrElse(State.pure(ok))
+                yield g |+| t |+| e
+
+              case WhileStmt(guard, block, loc) =>
+                for
+                  g <- analyzeNode(guard)
+                  b <- analyzeNode(block)
+                yield g |+| b
+              case OutputStmt(expr, loc) => analyzeNode(expr)
           case block: Block =>
             block match
-              case NestedBlockStmt(body, loc)          => ???
+              case NestedBlockStmt(body, loc)          => 
+                // As I understand it there should be no new decls inside?
+                // https://chatgpt.com/c/68e51530-7c38-832c-ac0f-fbb3740a91d6
+                body.traverse(analyzeNode).map(_.combineAll)
               case FunBlockStmt(vars, stmts, ret, loc) => ???
 
           case ReturnStmt(expr, loc) => ???
