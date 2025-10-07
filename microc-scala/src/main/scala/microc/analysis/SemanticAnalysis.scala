@@ -9,8 +9,16 @@ import microc.ast.*
 import microc.cli.Reporter
 import microc.util.CharacterSets.NL
 
+import scala.annotation.tailrec
 import scala.collection.immutable.Map
 
+object SemanticError:
+  def invalid(error: SemanticError): Invalid[List[SemanticError]] =
+    invalid(List(error))
+
+  def invalid(errors: List[SemanticError]): Invalid[List[SemanticError]] =
+    Invalid(errors)
+    
 case class SemanticError(msg: String, loc: Loc)
 
 case class SemanticException(errors: List[SemanticError])
@@ -50,6 +58,7 @@ case class SemanticException(errors: List[SemanticError])
 class SemanticAnalysis:
   /** Local environment being analyzed */
   type Env = Map[String, Decl]
+
   object Env:
     def empty: Env = Map.empty
 
@@ -57,6 +66,7 @@ class SemanticAnalysis:
 
   /**
    * Performs semantic analysis on the given program
+   *
    * @param program
    *   the program to analyze
    * @return
@@ -90,10 +100,10 @@ class SemanticAnalysis:
           case Null(loc)          => State.pure(ok)
           case Number(value, loc) => State.pure(ok)
           case Identifier(name, loc) =>
-            for env <- State.get
-            yield
+            State.inspect(env =>
               if env.contains(name) then ok
               else undeclaredIdentifier(name, expr.loc)
+            )
 
           case BinaryOp(operator, left, right, loc) =>
             for
@@ -117,45 +127,99 @@ class SemanticAnalysis:
 
           case Deref(pointer, loc) => analyzeNode(pointer)
           case Record(fields, loc) =>
-            // x = {a: 1, b: 2, a: 1};
             // "duplicate field name 'a'"
+            // x = {a: 1, b: 2, a: 1};
             val duplicates = fields
               .groupBy(_.name)
               .collect {
                 case (str, occurrences) if occurrences.size > 1 => occurrences
               }
               .toList
-            val dupRes = if duplicates.size < 1 then ok
-            duplicateFields(duplicates.map(_.head))
+            val dupRes =
+              if duplicates.isEmpty then ok
+              else duplicateFields(duplicates.map(_.head))
 
-            // x = {a: {b: 1}};
             // "nested record are not allowed"
+            // x = {a: {b: 1}};
+            val nested: List[Record] = fields.map(_.expr).collect {
+              case record @ Record(_, _) => record
+            }
+            val nestedRes =
+              if nested.size.isEmpty then ok else nestedRecords(nested)
 
-            ???
+            // Analyze expressions in fields
+            val childrenRes =
+              fields.map(_.expr).traverse(analyzeNode(_)).map(_.combineAll)
+
+            for
+              dup <- State.pure(dupRes)
+              nest <- State.pure(nestedRes)
+              children <- childrenRes
+            yield dup |+| nest |+| children
+
           case FieldAccess(record, field, loc) =>
-            ???
+            // TODO: There might be something more to do
+            analyzeNode(record)
+
       case stmt: Stmt =>
         stmt match
           case block: StmtInNestedBlock =>
             block match
               case AssignStmt(left, right, loc) =>
-                // {x:1}.x = 3;
-                // 3 = 3;
-                // f = x;
-                ???
-              case NestedBlockStmt(body, loc)                 => ???
+                for
+                  env <- State.get[Env]
+                  // "cannot assign into rvalue {x:1}.x[3:9]"
+                  // {x:1}.x = 3;
+                  // "cannot assign into rvalue 3[3:4]
+                  // 3 = 3;
+                  rvalueRes = if left.isRvalue then rvalueAssign(left) else ok
+                  // "cannot assign to a function"
+                  // f = x;
+                  funRes = left match
+                    case VarRef(id, l) =>
+                      env.get(id.name) match
+                        case Some(FunDecl(_, _, _, _)) =>
+                          cannotAssignToAFunction(l)
+                        case _ => ok
+                    case _ => ok
+
+                  l <- analyzeNode(left)
+                  r <- analyzeNode(right)
+                yield rvalueRes |+| funRes |+| l |+| r
+
+              case NestedBlockStmt(body, loc) =>
+                body.traverse(analyzeNode(_)).map(_.combineAll)
               case IfStmt(guard, thenBranch, elseBranch, loc) => ???
               case WhileStmt(guard, block, loc)               => ???
               case OutputStmt(expr, loc)                      => ???
-          case block: Block          => ???
+          case block: Block =>
+            block match
+              case NestedBlockStmt(body, loc)          => ???
+              case FunBlockStmt(vars, stmts, ret, loc) => ???
+
           case ReturnStmt(expr, loc) => ???
-          case VarStmt(decls, loc)   => ???
+          case VarStmt(decls, loc) =>
+            ???
       case decl: Decl =>
         decl match
-          case IdentifierDecl(name, loc)         => ???
-          case FunDecl(name, params, block, loc) => ???
+          case IdentifierDecl(name, loc) =>
+            // Update the state
+            ???
+          case FunDecl(name, params, block, loc) =>
+            // Update the state, go deeper and then cut off the state at f end
+            ???
       case RecordField(name, expr, loc) => ???
       case Program(funs, loc)           => ???
+
+  /** Returns true if expression is an rvalue e.g. {x:1}.x or 3 */
+  extension (expr: Expr)
+    @tailrec
+    private def isRvalue: Boolean =
+      expr match
+        case Null | Number | VarRef | BinaryOp | Input | Record => true
+        case CallFuncExpr               => true // I think that is the case
+        case Identifier | Alloc | Deref => false
+        case FieldAccess(record, _, _)  => record.isRvalue
 
   // Helpers for succinct error reporting
 
@@ -169,14 +233,13 @@ class SemanticAnalysis:
     name: String,
     loc: Loc
   ): Invalid[List[SemanticError]] =
-    Invalid(
-      List(
-        SemanticError(
-          s"identifier '$name' not declared",
-          loc
-        )
+    SemanticError.invalid(
+      SemanticError(
+        s"identifier '$name' not declared",
+        loc
       )
     )
+
   private def duplicateFields(
     duplicates: List[RecordField]
   ): Invalid[List[SemanticError]] =
@@ -186,6 +249,29 @@ class SemanticAnalysis:
         s"duplicate occurence of '${duplicate.name}'",
         duplicate.loc
       )
+    )
+
+  private def nestedRecords(
+    nested: List[Record]
+  ): Invalid[List[SemanticError]] =
+    Invalid(
+      for nest <- nested
+      yield SemanticError(
+        "nested record are not allowed",
+        nest.loc
+      )
+    )
+
+  private def cannotAssignToAFunction(
+    location: Loc
+  ): Invalid[List[SemanticError]] =
+    SemanticError.invalid(
+      SemanticError("cannot assign to a function", location)
+    )
+
+  private def rvalueAssign(left: Expr): Invalid[List[SemanticError]] =
+    SemanticError.invalid(
+      SemanticError(s"cannot assign to a rvalue$left[${left.loc}]", left.loc)
     )
 
 // Just cats things
