@@ -12,13 +12,6 @@ import microc.util.CharacterSets.NL
 import scala.annotation.tailrec
 import scala.collection.immutable.Map
 
-object SemanticError:
-  def invalid(error: SemanticError): Invalid[List[SemanticError]] =
-    invalid(List(error))
-
-  def invalid(errors: List[SemanticError]): Invalid[List[SemanticError]] =
-    Invalid(errors)
-
 case class SemanticError(msg: String, loc: Loc)
 
 case class SemanticException(errors: List[SemanticError])
@@ -85,9 +78,6 @@ class SemanticAnalysis:
   /**
    * Building up the environment and collecting results along the way.
    *
-   * Warning: At the moment the environment is only propagating down, which is
-   * wrong.
-   *
    * Other way would be to first try to collect any SemanticErrors and then do
    * another pass and collect Declarations. This would split the logic for
    * propagating environment and checking semantics from building the
@@ -97,134 +87,14 @@ class SemanticAnalysis:
     node: AstNode
   ): State[Env, Validated[List[SemanticError], Declarations]] =
     node match
-      case expr: Expr =>
-        expr match
-          case Null(loc)          => State.pure(ok)
-          case Number(value, loc) => State.pure(ok)
-          case id @ Identifier(name, loc) =>
-            State.inspect(env =>
-              val decl = env.get(name)
-              decl match
-                case Some(d) => ok(Map(id -> d))
-                case None    => undeclaredIdentifier(name, expr.loc)
-            )
+      case Program(funs, loc) =>
+        funs.traverse(analyzeNode).map(_.combineAll)
 
-          case BinaryOp(operator, left, right, loc) =>
-            for
-              left <- analyzeNode(left)
-              right <- analyzeNode(right)
-            yield left |+| right
-
-          case CallFuncExpr(targetFun, args, loc) =>
-            for
-              targetRes <- analyzeNode(targetFun)
-              argRes <- args.traverse(arg => analyzeNode(arg)).map(_.combineAll)
-            yield targetRes |+| argRes
-
-          case Input(loc)       => State.pure(ok)
-          case Alloc(expr, loc) => analyzeNode(expr)
-          case VarRef(id, loc) =>
-            for env <- State.get
-            yield
-              if env.contains(id.name) then ok
-              else undeclaredIdentifier(id.name, expr.loc)
-
-          case Deref(pointer, loc) => analyzeNode(pointer)
-          case Record(fields, loc) =>
-            // "duplicate field name 'a'"
-            // x = {a: 1, b: 2, a: 1};
-            val duplicates = fields
-              .groupBy(_.name)
-              .collect {
-                case (str, occurrences) if occurrences.size > 1 => occurrences
-              }
-              .toList
-            val dupRes =
-              if duplicates.isEmpty then ok
-              else duplicateFields(duplicates.map(_.last))
-
-            // "nested record are not allowed"
-            // x = {a: {b: 1}};
-            val nested: List[RecordField] = fields.collect {
-              case record @ RecordField(_, Record(_, _), _) => record
-            }
-            val nestedRes =
-              if nested.size.isEmpty then ok else nestedRecords(nested)
-
-            for
-              dup <- State.pure(dupRes)
-              nest <- State.pure(nestedRes)
-              // Analyze expressions in fields
-              children <- fields
-                .map(_.expr)
-                .traverse(analyzeNode(_))
-                .map(_.combineAll)
-            yield dup |+| nest |+| children
-
-          case FieldAccess(record, field, loc) =>
-            // TODO: There might be something more to do
-            analyzeNode(record)
-
-      case stmt: Stmt =>
-        stmt match
-          case block: StmtInNestedBlock =>
-            block match
-              case AssignStmt(left, right, loc) =>
-                for
-                  env <- State.get[Env]
-                  // "cannot assign into rvalue {x:1}.x[3:9]"
-                  // {x:1}.x = 3;
-                  // "cannot assign into rvalue 3[3:4]
-                  // 3 = 3;
-                  rvalueRes =
-                    if left.isRvalue then rvalueAssign(left, loc) else ok
-                  // "cannot assign to a function"
-                  // f = x;
-                  funRes = left match
-                    case Identifier(name, _) =>
-                      env.get(name) match
-                        case Some(FunDecl(_, _, _, _)) =>
-                          cannotAssignToAFunction(loc)
-                        case _ => ok
-                    case _ => ok
-
-                  l <- analyzeNode(left)
-                  r <- analyzeNode(right)
-                yield rvalueRes |+| funRes |+| l |+| r
-
-              case NestedBlockStmt(body, loc) =>
-                body.traverse(analyzeNode(_)).map(_.combineAll)
-              case IfStmt(guard, thenBranch, elseBranch, loc) =>
-                for
-                  g <- analyzeNode(guard)
-                  t <- analyzeNode(thenBranch)
-                  e <- elseBranch.map(analyzeNode(_)).getOrElse(State.pure(ok))
-                yield g |+| t |+| e
-
-              case WhileStmt(guard, block, loc) =>
-                for
-                  g <- analyzeNode(guard)
-                  b <- analyzeNode(block)
-                yield g |+| b
-              case OutputStmt(expr, loc) => analyzeNode(expr)
-          case block: Block =>
-            block match
-              case NestedBlockStmt(body, loc) =>
-                body.traverse(analyzeNode).map(_.combineAll)
-
-              case FunBlockStmt(vars, stmts, ret, loc) =>
-                for
-                  v <- vars.traverse(analyzeNode).map(_.combineAll)
-                  s <- stmts.traverse(analyzeNode).map(_.combineAll)
-                  r <- analyzeNode(ret)
-                yield v |+| s |+| r
-
-          case ReturnStmt(expr, loc) => analyzeNode(expr)
-          case VarStmt(decls, loc) =>
-            decls.traverse(analyzeNode).map(_.combineAll)
+      case RecordField(name, expr, loc) => analyzeNode(expr)
 
       case decl: Decl =>
         decl match
+
           case IdentifierDecl(name, loc) =>
             for
               dup <- checkDuplicates(name, decl, loc)
@@ -240,11 +110,138 @@ class SemanticAnalysis:
               b <- analyzeNode(block)
               _ <- State.set(oldState)
             yield dup |+| p |+| b
+      // end Decl
 
-      case RecordField(name, expr, loc) =>
-        analyzeNode(expr)
-      case Program(funs, loc) =>
-        funs.traverse(analyzeNode).map(_.combineAll)
+      case expr: Expr =>
+        expr match
+          case Null(loc)                       => State.pure(ok)
+          case Number(value, loc)              => State.pure(ok)
+          case Input(loc)                      => State.pure(ok)
+          case Alloc(expr, loc)                => analyzeNode(expr)
+          case Deref(pointer, loc)             => analyzeNode(pointer)
+          case FieldAccess(record, field, loc) => analyzeNode(record)
+
+          case id @ Identifier(name, loc) =>
+            State.inspect(env =>
+              val decl = env.get(name)
+              decl match
+                case Some(d) => ok(Map(id -> d))
+                case None    => err.undeclaredIdentifier(name, expr.loc)
+            )
+
+          case BinaryOp(operator, left, right, loc) =>
+            for
+              left <- analyzeNode(left)
+              right <- analyzeNode(right)
+            yield left |+| right
+
+          case CallFuncExpr(targetFun, args, loc) =>
+            for
+              targetRes <- analyzeNode(targetFun)
+              argRes <- args.traverse(arg => analyzeNode(arg)).map(_.combineAll)
+            yield targetRes |+| argRes
+
+          case VarRef(id, loc) =>
+            for env <- State.get
+            yield
+              if env.contains(id.name) then ok
+              else err.undeclaredIdentifier(id.name, expr.loc)
+
+          case Record(fields, loc) =>
+            // "duplicate field name 'a'"
+            // x = {a: 1, b: 2, a: 1};
+            val duplicates = fields
+              .groupBy(_.name)
+              .collect {
+                case (str, occurrences) if occurrences.size > 1 => occurrences
+              }
+              .toList
+            val dupRes =
+              if duplicates.isEmpty then ok
+              else err.duplicateFields(duplicates.map(_(1)))
+
+            // "nested record are not allowed"
+            // x = {a: {b: 1}};
+            val nested: List[RecordField] =
+              fields.filter(_.expr.isInstanceOf[Record])
+            val nestedRes =
+              if nested.size.isEmpty then ok else err.nestedRecords(nested)
+
+            for
+              dup <- State.pure(dupRes)
+              nest <- State.pure(nestedRes)
+              // Analyze expressions in fields
+              children <- fields
+                .map(_.expr)
+                .traverse(analyzeNode(_))
+                .map(_.combineAll)
+            yield dup |+| nest |+| children
+      // end Expr
+
+      case stmt: Stmt =>
+        stmt match
+          case ReturnStmt(expr, loc) => analyzeNode(expr)
+
+          case VarStmt(decls, loc) =>
+            decls.traverse(analyzeNode).map(_.combineAll)
+
+          case nestedStmt: StmtInNestedBlock =>
+            nestedStmt match
+              case OutputStmt(expr, loc) => analyzeNode(expr)
+
+              case NestedBlockStmt(body, loc) =>
+                body.traverse(analyzeNode(_)).map(_.combineAll)
+
+              case WhileStmt(guard, block, loc) =>
+                for
+                  g <- analyzeNode(guard)
+                  b <- analyzeNode(block)
+                yield g |+| b
+
+              case IfStmt(guard, thenBranch, elseBranch, loc) =>
+                for
+                  g <- analyzeNode(guard)
+                  t <- analyzeNode(thenBranch)
+                  e <- elseBranch.map(analyzeNode(_)).getOrElse(State.pure(ok))
+                yield g |+| t |+| e
+
+              case AssignStmt(left, right, loc) =>
+                for
+                  env <- State.get[Env]
+                  // "cannot assign into rvalue {x:1}.x[3:9]"
+                  // {x:1}.x = 3;
+                  // "cannot assign into rvalue 3[3:4]
+                  // 3 = 3;
+                  rvalueRes =
+                    if left.isRvalue then err.rvalueAssign(left, loc) else ok
+                  // "cannot assign to a function"
+                  // f = x;
+                  funRes = left match
+                    case Identifier(name, _) =>
+                      env.get(name) match
+                        case Some(FunDecl(_, _, _, _)) =>
+                          err.cannotAssignToAFunction(loc)
+                        case _ => ok
+                    case _ => ok
+
+                  l <- analyzeNode(left)
+                  r <- analyzeNode(right)
+                yield rvalueRes |+| funRes |+| l |+| r
+
+          case block: Block =>
+            block match
+              case NestedBlockStmt(body, loc) =>
+                body.traverse(analyzeNode).map(_.combineAll)
+
+              case FunBlockStmt(vars, stmts, ret, loc) =>
+                for
+                  v <- vars.traverse(analyzeNode).map(_.combineAll)
+                  s <- stmts.traverse(analyzeNode).map(_.combineAll)
+                  r <- analyzeNode(ret)
+                yield v |+| s |+| r
+      // end Stmt
+
+  end analyzeNode
 
   /** Returns true if expression is an rvalue e.g. {x:1}.x or 3 */
   extension (expr: Expr)
@@ -258,6 +255,29 @@ class SemanticAnalysis:
         case _: Identifier | _: Alloc | _: Deref => false
         case FieldAccess(record, _, _)           => record.isRvalue
 
+  /** Checks for duplicates */
+  private def checkDuplicates(
+    name: String,
+    decl: Decl,
+    loc: Loc
+  ): State[Env, Validated[List[SemanticError], Declarations]] =
+    for
+      dup <- State.inspect((env: Env) =>
+        env.get(name) match
+          case Some(dup) => err.alreadyDefined(name, dup.loc, loc)
+          case None      => ok
+      )
+      // Add function name to env
+      _ <- State.modify[Env](env => env + (name -> decl))
+    yield dup
+
+  /** Add declaration with given name to environment, don't check duplicates */
+  private def addDeclToEnv(
+    name: String,
+    decl: Decl
+  ): State[Env, Validated[List[SemanticError], Declarations]] =
+    State.modify[Env](env => env + (name -> decl)).as(ok)
+
   // Helpers for succinct error reporting
 
   private def ok: Valid[Declarations] =
@@ -269,89 +289,54 @@ class SemanticAnalysis:
   private def decl(identifier: Identifier, decl: Decl): Valid[Declarations] =
     Valid(Map(identifier -> decl))
 
-  /** Checks for duplicates */
-  def checkDuplicates(
-    name: String,
-    decl: Decl,
-    loc: Loc
-  ): State[Env, Validated[List[SemanticError], Declarations]] =
-    for
-      dup <- State.inspect((env: Env) =>
-        env.get(name) match
-          case Some(dup) => alreadyDefined(name, dup.loc, loc)
-          case None      => ok
-      )
-      // Add function name to env
-      _ <- State.modify[Env](env => env + (name -> decl))
-    yield dup
+  private def err: Err.type = Err
+  private object Err:
 
-  /** Add declaration with given name to environment, don't check duplicates */
-  def addDeclToEnv(
-    name: String,
-    decl: Decl
-  ): State[Env, Validated[List[SemanticError], Declarations]] =
-    State.modify[Env](env => env + (name -> decl)).as(ok)
+    type ErrType = Invalid[List[SemanticError]]
 
-  private def alreadyDefined(
-    name: String,
-    originalLoc: Loc,
-    duplicateLoc: Loc
-  ): Invalid[List[SemanticError]] =
-    SemanticError.invalid(
-      SemanticError(
+    def invalid(msg: String, loc: Loc): Invalid[List[SemanticError]] =
+      Invalid(List(SemanticError(msg, loc)))
+
+    def alreadyDefined(
+      name: String,
+      originalLoc: Loc,
+      duplicateLoc: Loc
+    ): ErrType =
+      invalid(
         s"identifier '$name' already declared ($originalLoc)",
         duplicateLoc
       )
-    )
 
-  private def undeclaredIdentifier(
-    name: String,
-    loc: Loc
-  ): Invalid[List[SemanticError]] =
-    SemanticError.invalid(
-      SemanticError(
-        s"identifier '$name' not declared",
-        loc
+    def undeclaredIdentifier(name: String, loc: Loc): ErrType =
+      invalid(s"identifier '$name' not declared", loc)
+
+    def duplicateFields(duplicates: List[RecordField]): ErrType =
+      Invalid(
+        for duplicate <- duplicates
+        yield SemanticError(
+          s"duplicate field name '${duplicate.name}'",
+          duplicate.loc
+        )
       )
-    )
 
-  private def duplicateFields(
-    duplicates: List[RecordField]
-  ): Invalid[List[SemanticError]] =
-    Invalid(
-      for duplicate <- duplicates
-      yield SemanticError(
-        s"duplicate field name '${duplicate.name}'",
-        duplicate.loc
+    def nestedRecords(nested: List[RecordField]): ErrType =
+      Invalid(
+        for nest <- nested
+        yield SemanticError(
+          "nested record are not allowed",
+          nest.loc
+        )
       )
-    )
 
-  private def nestedRecords(
-    nested: List[RecordField]
-  ): Invalid[List[SemanticError]] =
-    Invalid(
-      for nest <- nested
-      yield SemanticError(
-        "nested record are not allowed",
-        nest.loc
-      )
-    )
+    def cannotAssignToAFunction(location: Loc): ErrType =
+      invalid("cannot assign to a function", location)
 
-  private def cannotAssignToAFunction(
-    location: Loc
-  ): Invalid[List[SemanticError]] =
-    SemanticError.invalid(
-      SemanticError("cannot assign to a function", location)
-    )
-
-  private def rvalueAssign(left: Expr, loc: Loc): Invalid[List[SemanticError]] =
-    SemanticError.invalid(
-      SemanticError(
+    def rvalueAssign(left: Expr, loc: Loc): ErrType =
+      invalid(
         s"cannot assign into rvalue ${printer.print(left)}[${left.loc}]",
         loc
       )
-    )
-
+  end Err
 // Just cats things
 
 implicit val declSemigroup: Semigroup[Decl] = (x: Decl, y: Decl) =>
