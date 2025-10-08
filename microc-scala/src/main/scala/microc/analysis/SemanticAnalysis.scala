@@ -64,6 +64,8 @@ class SemanticAnalysis:
 
   type SemanticState[A] = State[Env, Validated[List[SemanticError], A]]
 
+  private val printer = AstPrinter(None)
+
   /**
    * Performs semantic analysis on the given program
    *
@@ -139,24 +141,24 @@ class SemanticAnalysis:
               .toList
             val dupRes =
               if duplicates.isEmpty then ok
-              else duplicateFields(duplicates.map(_.head))
+              else duplicateFields(duplicates.map(_.last))
 
             // "nested record are not allowed"
             // x = {a: {b: 1}};
-            val nested: List[Record] = fields.map(_.expr).collect {
-              case record @ Record(_, _) => record
+            val nested: List[RecordField] = fields.collect {
+              case record @ RecordField(_, Record(_, _), _) => record
             }
             val nestedRes =
               if nested.size.isEmpty then ok else nestedRecords(nested)
 
-            // Analyze expressions in fields
-            val childrenRes =
-              fields.map(_.expr).traverse(analyzeNode(_)).map(_.combineAll)
-
             for
               dup <- State.pure(dupRes)
               nest <- State.pure(nestedRes)
-              children <- childrenRes
+              // Analyze expressions in fields
+              children <- fields
+                .map(_.expr)
+                .traverse(analyzeNode(_))
+                .map(_.combineAll)
             yield dup |+| nest |+| children
 
           case FieldAccess(record, field, loc) =>
@@ -174,14 +176,15 @@ class SemanticAnalysis:
                   // {x:1}.x = 3;
                   // "cannot assign into rvalue 3[3:4]
                   // 3 = 3;
-                  rvalueRes = if left.isRvalue then rvalueAssign(left) else ok
+                  rvalueRes =
+                    if left.isRvalue then rvalueAssign(left, loc) else ok
                   // "cannot assign to a function"
                   // f = x;
                   funRes = left match
-                    case VarRef(id, l) =>
-                      env.get(id.name) match
+                    case Identifier(name, _) =>
+                      env.get(name) match
                         case Some(FunDecl(_, _, _, _)) =>
-                          cannotAssignToAFunction(l)
+                          cannotAssignToAFunction(loc)
                         case _ => ok
                     case _ => ok
 
@@ -324,7 +327,7 @@ class SemanticAnalysis:
     )
 
   private def nestedRecords(
-    nested: List[Record]
+    nested: List[RecordField]
   ): Invalid[List[SemanticError]] =
     Invalid(
       for nest <- nested
@@ -341,9 +344,12 @@ class SemanticAnalysis:
       SemanticError("cannot assign to a function", location)
     )
 
-  private def rvalueAssign(left: Expr): Invalid[List[SemanticError]] =
+  private def rvalueAssign(left: Expr, loc: Loc): Invalid[List[SemanticError]] =
     SemanticError.invalid(
-      SemanticError(s"cannot assign to a rvalue$left[${left.loc}]", left.loc)
+      SemanticError(
+        s"cannot assign into rvalue ${printer.print(left)}[${left.loc}]",
+        loc
+      )
     )
 
 // Just cats things
