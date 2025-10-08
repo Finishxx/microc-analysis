@@ -14,7 +14,7 @@ class RunAction(
   program: InputStream,
   filename: String,
   ascii: Boolean,
-  outpurRetval: Boolean,
+  outputRetval: Boolean,
   input: Reader,
   args: List[Int]
 ) extends Action:
@@ -34,7 +34,7 @@ class RunAction(
 
       val status = interpreter.run(args)
 
-      val retval = if outpurRetval then
+      val retval = if outputRetval then
         stdout.write(status.toString)
         stdout.write(NL)
         0

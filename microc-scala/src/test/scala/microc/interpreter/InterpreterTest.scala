@@ -8,8 +8,6 @@ import munit.FunSuite
 import java.io.{Reader, StringReader, StringWriter, Writer}
 import scala.annotation.tailrec
 
-// TODO: 5. enable tests
-@munit.IgnoreSuite
 class InterpreterTest extends FunSuite with MicrocSupport with Examples:
 
   test("basic") {

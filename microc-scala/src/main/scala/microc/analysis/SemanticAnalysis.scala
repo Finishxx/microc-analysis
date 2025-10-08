@@ -70,10 +70,21 @@ class SemanticAnalysis:
    *   checks.
    */
   def analyze(program: Program): Declarations =
+    val bindings = program.funs.map(f => f.name -> f)
+    val duplicates = bindings.groupBy(_._1).collect {
+      case (x, ys) if ys.size > 1 => x
+    }
+
     analyzeNode(program)
       .runA(Env.empty)
       .value
       .valueOr(e => throw SemanticException(e))
+
+  private def analyzeProgram(
+    program: Program
+  ): State[Env, Validated[List[SemanticError], Declarations]] =
+    // Add all to Env
+    ???
 
   /**
    * Building up the environment and collecting results along the way.
@@ -103,13 +114,14 @@ class SemanticAnalysis:
 
           case FunDecl(name, params, block, loc) =>
             for
-              dup <- checkDuplicates(name, decl, loc)
-              _ <- addDeclToEnv(name, decl)
+              // Decided to load all functions first instead
+              // dup <- checkDuplicates(name, decl, loc)
+              // _ <- addDeclToEnv(name, decl)
               oldState <- State.get[Env]
               p <- params.traverse(analyzeNode).map(_.combineAll)
               b <- analyzeNode(block)
               _ <- State.set(oldState)
-            yield dup |+| p |+| b
+            yield p |+| b // |+| dup
       // end Decl
 
       case expr: Expr =>
@@ -240,7 +252,6 @@ class SemanticAnalysis:
                   r <- analyzeNode(ret)
                 yield v |+| s |+| r
       // end Stmt
-
   end analyzeNode
 
   /** Returns true if expression is an rvalue e.g. {x:1}.x or 3 */
