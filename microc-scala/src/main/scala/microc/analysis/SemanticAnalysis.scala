@@ -91,7 +91,7 @@ class SemanticAnalysis:
    * propagating environment and checking semantics from building the
    * Declarations
    */
-  def analyzeNode(
+  private def analyzeNode(
     node: AstNode
   ): State[Env, Validated[List[SemanticError], Declarations]] =
     node match
@@ -99,10 +99,12 @@ class SemanticAnalysis:
         expr match
           case Null(loc)          => State.pure(ok)
           case Number(value, loc) => State.pure(ok)
-          case Identifier(name, loc) =>
+          case id @ Identifier(name, loc) =>
             State.inspect(env =>
-              if env.contains(name) then ok
-              else undeclaredIdentifier(name, expr.loc)
+              val decl = env.get(name)
+              decl match
+                case Some(d) => ok(Map(id -> d))
+                case None    => undeclaredIdentifier(name, expr.loc)
             )
 
           case BinaryOp(operator, left, right, loc) =>
@@ -204,43 +206,100 @@ class SemanticAnalysis:
               case OutputStmt(expr, loc) => analyzeNode(expr)
           case block: Block =>
             block match
-              case NestedBlockStmt(body, loc)          => 
-                // As I understand it there should be no new decls inside?
-                // https://chatgpt.com/c/68e51530-7c38-832c-ac0f-fbb3740a91d6
+              case NestedBlockStmt(body, loc) =>
                 body.traverse(analyzeNode).map(_.combineAll)
-              case FunBlockStmt(vars, stmts, ret, loc) => ???
 
-          case ReturnStmt(expr, loc) => ???
+              case FunBlockStmt(vars, stmts, ret, loc) =>
+                for
+                  v <- vars.traverse(analyzeNode).map(_.combineAll)
+                  s <- stmts.traverse(analyzeNode).map(_.combineAll)
+                  r <- analyzeNode(ret)
+                yield v |+| s |+| r
+
+          case ReturnStmt(expr, loc) => analyzeNode(expr)
           case VarStmt(decls, loc) =>
-            ???
+            decls.traverse(analyzeNode).map(_.combineAll)
+
       case decl: Decl =>
         decl match
           case IdentifierDecl(name, loc) =>
-            // Update the state
-            ???
+            for
+              dup <- checkDuplicates(name, decl, loc)
+              _ <- addDeclToEnv(name, decl)
+            yield dup
+
           case FunDecl(name, params, block, loc) =>
-            // Update the state, go deeper and then cut off the state at f end
-            ???
-      case RecordField(name, expr, loc) => ???
-      case Program(funs, loc)           => ???
+            for
+              dup <- checkDuplicates(name, decl, loc)
+              _ <- addDeclToEnv(name, decl)
+              oldState <- State.get[Env]
+              p <- params.traverse(analyzeNode).map(_.combineAll)
+              b <- analyzeNode(block)
+              _ <- State.set(oldState)
+            yield dup |+| p |+| b
+
+      case RecordField(name, expr, loc) =>
+        analyzeNode(expr)
+      case Program(funs, loc) =>
+        funs.traverse(analyzeNode).map(_.combineAll)
 
   /** Returns true if expression is an rvalue e.g. {x:1}.x or 3 */
   extension (expr: Expr)
     @tailrec
     private def isRvalue: Boolean =
       expr match
-        case Null | Number | VarRef | BinaryOp | Input | Record => true
-        case CallFuncExpr               => true // I think that is the case
-        case Identifier | Alloc | Deref => false
-        case FieldAccess(record, _, _)  => record.isRvalue
+        case _: Null | _: Number | _: VarRef | _: BinaryOp | _: Input |
+            _: Record =>
+          true
+        case _: CallFuncExpr => true // I think that is the case
+        case _: Identifier | _: Alloc | _: Deref => false
+        case FieldAccess(record, _, _)           => record.isRvalue
 
   // Helpers for succinct error reporting
 
   private def ok: Valid[Declarations] =
     Valid(Map.empty)
 
+  private def ok(declarations: Declarations): Valid[Declarations] =
+    Valid(declarations)
+
   private def decl(identifier: Identifier, decl: Decl): Valid[Declarations] =
     Valid(Map(identifier -> decl))
+
+  /** Checks for duplicates */
+  def checkDuplicates(
+    name: String,
+    decl: Decl,
+    loc: Loc
+  ): State[Env, Validated[List[SemanticError], Declarations]] =
+    for
+      dup <- State.inspect((env: Env) =>
+        env.get(name) match
+          case Some(dup) => alreadyDefined(name, dup.loc, loc)
+          case None      => ok
+      )
+      // Add function name to env
+      _ <- State.modify[Env](env => env + (name -> decl))
+    yield dup
+
+  /** Add declaration with given name to environment, don't check duplicates */
+  def addDeclToEnv(
+    name: String,
+    decl: Decl
+  ): State[Env, Validated[List[SemanticError], Declarations]] =
+    State.modify[Env](env => env + (name -> decl)).as(ok)
+
+  private def alreadyDefined(
+    name: String,
+    originalLoc: Loc,
+    duplicateLoc: Loc
+  ): Invalid[List[SemanticError]] =
+    SemanticError.invalid(
+      SemanticError(
+        s"identifier '$name' already declared ($originalLoc)",
+        duplicateLoc
+      )
+    )
 
   private def undeclaredIdentifier(
     name: String,
@@ -259,7 +318,7 @@ class SemanticAnalysis:
     Invalid(
       for duplicate <- duplicates
       yield SemanticError(
-        s"duplicate occurence of '${duplicate.name}'",
+        s"duplicate field name '${duplicate.name}'",
         duplicate.loc
       )
     )
