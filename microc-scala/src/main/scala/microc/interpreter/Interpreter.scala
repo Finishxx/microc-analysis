@@ -1,33 +1,33 @@
 package microc.interpreter
 
-import microc.ProgramException
 import microc.ast.*
 import microc.cli.Reporter
+import microc.interpreter.Value.*
+import microc.{ProgramException, ast}
 
 import java.io.{Reader, Writer}
 
 /**
- * Values in microc programs
+ * Values in microc programs - immutable
  */
-sealed trait Value
+enum Value:
+  case Number(value: Int)
+  case Function(decl: ast.FunDecl)
+  case Null
+  case HeapPointer(value: Value)
+  case VarPointer(variable: Binding)
 
-case class Number(value: Int) extends Value
-case class Function(decl: FunDecl) extends Value
-object Null extends Value
+/** Mutable bindings */
+class Binding(
+  val name: String,
+  val prev: Option[Binding],
+  var value: Value = Value.Null
+)
 
-sealed trait Ptr extends Value
-
-case class HeapPointer(value: Value) extends Ptr
-
-case class VarPointer(variable: Variable) extends Ptr
-
-class Variable(val name: String):
-  var value: Value = Null
-
-class Interpreter(program: Program, stdin: Reader, stdout: Writer):
+class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
   var globalScope: Map[String, Function] = Map.empty
-  var lexicalScope: List[Variable] = List()
-  
+  var lexicalScope: Option[Binding] = None
+
   /** Set to true when entering a function */
   var inBlock: Boolean = false
 
@@ -40,11 +40,9 @@ class Interpreter(program: Program, stdin: Reader, stdout: Writer):
    *   the result of the main function
    */
   def run(mainArgs: List[Int]): Int =
-    for fun <- program.funs do 
-      fun
-    
+    for fun <- program.funs do fun
+
     0
-    
 
   def interpret(node: AstNode): Unit = ???
 
