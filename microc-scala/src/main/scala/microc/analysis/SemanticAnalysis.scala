@@ -89,8 +89,9 @@ class SemanticAnalysis:
           duplicate <- duplicates
           (firstOccurence, otherOccurrences) = (duplicate.head, duplicate.tail)
           otherOccurence <- otherOccurrences
-        yield SemanticError(
-          s"identifier '${firstOccurence.name}' already declared (${firstOccurence.loc})",
+        yield err.alreadyDefinedError(
+          firstOccurence.name,
+          firstOccurence.loc,
           otherOccurence.loc
         )
       )
@@ -327,7 +328,14 @@ class SemanticAnalysis:
       originalLoc: Loc,
       duplicateLoc: Loc
     ): ErrType =
-      invalid(
+      Invalid(List(alreadyDefinedError(name, originalLoc, duplicateLoc)))
+
+    def alreadyDefinedError(
+      name: String,
+      originalLoc: Loc,
+      duplicateLoc: Loc
+    ): SemanticError =
+      SemanticError(
         s"identifier '$name' already declared ($originalLoc)",
         duplicateLoc
       )
