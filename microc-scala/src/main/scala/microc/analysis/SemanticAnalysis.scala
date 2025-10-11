@@ -71,14 +71,31 @@ class SemanticAnalysis:
    */
   def analyze(program: Program): Declarations =
     val bindings = program.funs.map(f => f.name -> f)
-    val duplicates = bindings.groupBy(_._1).collect {
-      case (x, ys) if ys.size > 1 => x
-    }
+    val duplicates = bindings
+      .groupBy(_._1)
+      .collect {
+        case (x, ys) if ys.size > 1 => ys.map(_._2)
+      }
+      .toList
 
-    analyzeNode(program)
-      .runA(Env.empty)
-      .value
-      .valueOr(e => throw SemanticException(e))
+    if duplicates.isEmpty then
+      analyzeNode(program)
+        .runA(bindings.toMap)
+        .value
+        .valueOr(e => throw SemanticException(e))
+    else
+      throw SemanticException(
+        for
+          duplicate <- duplicates
+          (firstOccurence, otherOccurrences) = (duplicate.head, duplicate.tail)
+          otherOccurence <- otherOccurrences
+        yield SemanticError(
+          s"identifier '${firstOccurence.name}' already declared (${firstOccurence.loc})",
+          otherOccurence.loc
+        )
+      )
+
+    // program.funs.traverse(f => checkDuplicates(f.name, f, f.loc)).map(_.combineAll)
 
   private def analyzeProgram(
     program: Program
@@ -272,14 +289,11 @@ class SemanticAnalysis:
     decl: Decl,
     loc: Loc
   ): State[Env, Validated[List[SemanticError], Declarations]] =
-    for
-      dup <- State.inspect((env: Env) =>
+    for dup <- State.inspect((env: Env) =>
         env.get(name) match
           case Some(dup) => err.alreadyDefined(name, dup.loc, loc)
           case None      => ok
       )
-      // Add function name to env
-      _ <- State.modify[Env](env => env + (name -> decl))
     yield dup
 
   /** Add declaration with given name to environment, don't check duplicates */
