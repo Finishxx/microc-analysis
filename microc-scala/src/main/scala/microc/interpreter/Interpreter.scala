@@ -23,9 +23,10 @@ enum Value:
   case Number(value: Int)
   case Function(decl: ast.FunDecl)
   case Null
-  case HeapPointer(value: Value, id: HeapAllocationId)
-  case VarPointer(variable: Variable, id: VariableId)
+  case HeapPointer(allocation: HeapAllocation)
+  case VarPointer(variable: Variable)
 
+class HeapAllocation(var value: Value, val id: HeapAllocationId)
 class Variable(val name: String, val id: VariableId, var value: Option[Value] = None)
 
 
@@ -144,10 +145,10 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
           case ast.BinaryOperator.== =>
             (leftEval, rightEval) match
               case (Number(l), Number(r)) => Number(if l == r then 1 else 0)
-              case (VarPointer(_, lId), VarPointer(_, rId)) =>
-                Number(if lId == rId then 1 else 0)
-              case (HeapPointer(_, lId), HeapPointer(_, rId)) =>
-                Number(if lId == rId then 1 else 0)
+              case (VarPointer(l), VarPointer(r)) =>
+                Number(if l.id == r.id then 1 else 0)
+              case (HeapPointer(l), HeapPointer(r)) =>
+                Number(if l.id == r.id then 1 else 0)
               case _ => throw errorNonIntArithmetics(loc)
 
       case ast.CallFuncExpr(targetFun, args, loc) =>
@@ -194,7 +195,7 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
         val value = evaluate(expr)
         val allocId = heapAllocationCounter
         heapAllocationCounter = HeapAllocationId(heapAllocationCounter.raw + 1)
-        HeapPointer(value, allocId)
+        HeapPointer(HeapAllocation(value, allocId))
 
       case ast.VarRef(id, loc)                 => ???
       case ast.Deref(pointer, loc)             => ???
