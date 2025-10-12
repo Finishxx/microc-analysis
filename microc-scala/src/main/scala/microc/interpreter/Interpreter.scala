@@ -34,8 +34,15 @@ extension (scope: LexicalScope)
 
 /** Stateful interpreter of the program */
 class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
-  private var lexicalScope: LexicalScope = None
-  private val mainFunctionName: String = "main"
+
+  private type GlobalScope = Map[String, Function]
+  private type LocalScope = Map[String, Option[Value]]
+
+  private var localScopes: List[LocalScope] = List.empty
+  private var globalScope: GlobalScope = Map.empty
+  private val mainName: String = "main"
+
+  def findIdentifier(name: String): Option[Value] = ???
 
   /**
    * Interprets a program
@@ -47,18 +54,19 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
    */
   def run(mainArgs: List[Int]): Int =
     // Put function declarations into lexicalScope
-    program.funs.find(_.name == mainFunctionName) match
+    program.funs.find(_.name == mainName) match
       case None => throw ExecutionException.errorMissingMainFunction(program)
 
       case Some(main) =>
         // Bring all functions into scope
-        for fun <- program.funs do declare(fun)
+        globalScope =
+          program.funs.map[(String, Function)](f => f.name -> Function(f)).toMap
 
         val mainCallLoc = CodeLoc(0, 0)
         // Call the main function
         val ret = evaluate(
           ast.CallFuncExpr(
-            ast.Identifier(mainFunctionName, mainCallLoc),
+            ast.Identifier(mainName, mainCallLoc),
             mainArgs.map(ast.Number(_, mainCallLoc)),
             mainCallLoc
           )
@@ -72,13 +80,13 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
   /** Evaluate ane expression for its value */
   def evaluate(expression: ast.Expr): Value =
     expression match
-      case ast.Null(loc)                            => Value.Null
-      case ast.Number(value, loc)                   => Value.Number(value)
-      case ast.Identifier(name, loc)                =>
-        lexicalScope.find(name) match {
-          case Some(value) => value.
+      case ast.Null(loc)          => Value.Null
+      case ast.Number(value, loc) => Value.Number(value)
+      case ast.Identifier(name, loc) =>
+        findIdentifier(name) match
+          case Some(id) => id
           case None => throw ExecutionException.errorUninitializedReference(loc)
-        }
+
       case ast.BinaryOp(operator, left, right, loc) => ???
       case ast.CallFuncExpr(targetFun, args, loc)   => ???
       case ast.Input(loc)                           => ???
@@ -96,14 +104,6 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
       case ast.ReturnStmt(expr, loc)    => ???
       case ast.VarStmt(decls, loc)      => ???
 
-  /** Declares and adds a new binding to [[lexicalScope]] */
-  def declare(declaration: ast.Decl): Unit =
-    declaration match
-      case ast.IdentifierDecl(name, loc) =>
-        lexicalScope = Some(Binding(name, lexicalScope))
-      case fun @ ast.FunDecl(name, params, block, loc) =>
-        lexicalScope = Some(Binding(name, lexicalScope, Some(Function(fun))))
-
 case class ExecutionException(message: String, loc: Loc)
     extends ProgramException(message):
   override def format(reporter: Reporter): String =
@@ -111,7 +111,7 @@ case class ExecutionException(message: String, loc: Loc)
 
 object ExecutionException:
   def errorUndefined(name: String, loc: Loc): ExecutionException =
-    ExecutionException(s"Variable $name used before definition")
+    ExecutionException(s"Variable $name used before definition", loc)
 
   def errorMissingMainFunction(program: Program): ExecutionException =
     ExecutionException(
