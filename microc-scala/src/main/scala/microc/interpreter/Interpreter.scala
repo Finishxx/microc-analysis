@@ -21,15 +21,21 @@ enum Value:
 class Binding(
   val name: String,
   val prev: Option[Binding],
-  var value: Value = Value.Null
-)
+  var value: Option[Value] = None
+):
+  def find(what: String): Option[Binding] =
+    if name == what then Some(this) else prev.flatMap(_.find(what))
 
+/** LexicalScope shorthand */
+type LexicalScope = Option[Binding]
+extension (scope: LexicalScope)
+  def find(name: String): Option[Binding] =
+    scope.flatMap(_.find(name))
+
+/** Stateful interpreter of the program */
 class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
-  var globalScope: Map[String, Function] = Map.empty
-  var lexicalScope: Option[Binding] = None
-
-  /** Set to true when entering a function */
-  var inBlock: Boolean = false
+  private var lexicalScope: LexicalScope = None
+  private val mainFunctionName: String = "main"
 
   /**
    * Interprets a program
@@ -40,11 +46,63 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
    *   the result of the main function
    */
   def run(mainArgs: List[Int]): Int =
-    for fun <- program.funs do fun
+    // Put function declarations into lexicalScope
+    program.funs.find(_.name == mainFunctionName) match
+      case None => throw ExecutionException.errorMissingMainFunction(program)
 
-    0
+      case Some(main) =>
+        // Bring all functions into scope
+        for fun <- program.funs do declare(fun)
 
-  def interpret(node: AstNode): Unit = ???
+        val mainCallLoc = CodeLoc(0, 0)
+        // Call the main function
+        val ret = evaluate(
+          ast.CallFuncExpr(
+            ast.Identifier(mainFunctionName, mainCallLoc),
+            mainArgs.map(ast.Number(_, mainCallLoc)),
+            mainCallLoc
+          )
+        )
+
+        // Pass along the main function return value
+        ret match
+          case Value.Number(ret) => ret
+          case _ => throw ExecutionException.errorNonIntReturn(main)
+
+  /** Evaluate ane expression for its value */
+  def evaluate(expression: ast.Expr): Value =
+    expression match
+      case ast.Null(loc)                            => Value.Null
+      case ast.Number(value, loc)                   => Value.Number(value)
+      case ast.Identifier(name, loc)                =>
+        lexicalScope.find(name) match {
+          case Some(value) => value.
+          case None => throw ExecutionException.errorUninitializedReference(loc)
+        }
+      case ast.BinaryOp(operator, left, right, loc) => ???
+      case ast.CallFuncExpr(targetFun, args, loc)   => ???
+      case ast.Input(loc)                           => ???
+      case ast.Alloc(expr, loc)                     => ???
+      case ast.VarRef(id, loc)                      => ???
+      case ast.Deref(pointer, loc)                  => ???
+      case ast.Record(fields, loc)                  => ???
+      case ast.FieldAccess(record, field, loc)      => ???
+
+  /** Execute a statement for its side effect */
+  def execute(statement: Stmt): Unit =
+    statement match
+      case block: ast.StmtInNestedBlock => ???
+      case block: ast.Block             => ???
+      case ast.ReturnStmt(expr, loc)    => ???
+      case ast.VarStmt(decls, loc)      => ???
+
+  /** Declares and adds a new binding to [[lexicalScope]] */
+  def declare(declaration: ast.Decl): Unit =
+    declaration match
+      case ast.IdentifierDecl(name, loc) =>
+        lexicalScope = Some(Binding(name, lexicalScope))
+      case fun @ ast.FunDecl(name, params, block, loc) =>
+        lexicalScope = Some(Binding(name, lexicalScope, Some(Function(fun))))
 
 case class ExecutionException(message: String, loc: Loc)
     extends ProgramException(message):
@@ -52,6 +110,9 @@ case class ExecutionException(message: String, loc: Loc)
     reporter.formatError("execution", message, loc)
 
 object ExecutionException:
+  def errorUndefined(name: String, loc: Loc): ExecutionException =
+    ExecutionException(s"Variable $name used before definition")
+
   def errorMissingMainFunction(program: Program): ExecutionException =
     ExecutionException(
       s"Missing main function, declared functions are ${program.funs.map(_.name)}",
