@@ -1,11 +1,20 @@
 package microc.interpreter
 
-import microc.ast.*
+import microc.ast.Loc
 import microc.cli.Reporter
+import microc.interpreter.ExecutionException.*
 import microc.interpreter.Value.*
+import microc.util.OpaqueValue
 import microc.{ProgramException, ast}
 
 import java.io.{Reader, Writer}
+
+/** Used to distinguish different values on the heap */
+opaque type HeapAllocationId = Int
+object HeapAllocationId extends OpaqueValue[HeapAllocationId, Int]
+/** Used to distinguish different values on the stack */
+opaque type VariableId = Int
+object VariableId extends OpaqueValue[VariableId, Int]
 
 /**
  * Values in microc programs - immutable
@@ -14,19 +23,24 @@ enum Value:
   case Number(value: Int)
   case Function(decl: ast.FunDecl)
   case Null
-  case HeapPointer(value: Value)
-  case VarPointer(variable: Variable)
+  case HeapPointer(value: Value, id: HeapAllocationId)
+  case VarPointer(variable: Variable, id: VariableId)
 
-class Variable(val name: String, var value: Option[Value] = None)
+class Variable(val name: String, val id: VariableId, var value: Option[Value] = None)
+
 
 /** Stateful interpreter of the program */
 class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
-  private type GlobalScope = Map[String, Function]
-  private object GlobalScope:
-    def fromFunctions(functions: List[FunDecl]): GlobalScope =
-      functions.map[(String, Function)](f => f.name -> Function(f)).toMap
+  private var heapAllocationCounter: HeapAllocationId = HeapAllocationId(0)
+  private var variableCounter: VariableId = VariableId(0)
+  /** Allocate a new variable and automatically assign a new id to it */
+  def newVar(name: String, value: Option[Value] = None): Variable =
+    val newId = variableCounter
+    variableCounter = VariableId(variableCounter.raw + 1)
+    Variable(name, newId, value)
 
+  private type GlobalScope = Map[String, Function]
   private type LocalScope = Map[String, Variable]
 
   private var localScopes: List[LocalScope] = List.empty
@@ -66,13 +80,13 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
   def run(mainArgs: List[Int]): Int =
     // Put function declarations into lexicalScope
     program.funs.find(_.name == mainName) match
-      case None => throw ExecutionException.errorMissingMainFunction(program)
+      case None => throw errorMissingMainFunction(program)
 
       case Some(main) =>
         // Bring all functions into scope
-        globalScope = GlobalScope.fromFunctions(program.funs)
+        for fun <- program.funs do declare(fun)
 
-        val mainCallLoc = CodeLoc(0, 0)
+        val mainCallLoc = ast.CodeLoc(0, 0)
         // Call the main function
         val ret = evaluate(
           ast.CallFuncExpr(
@@ -85,7 +99,7 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
         // Pass along the main function return value
         ret match
           case Value.Number(ret) => ret
-          case _ => throw ExecutionException.errorNonIntReturn(main)
+          case _                 => throw errorNonIntReturn(main)
 
   /** Evaluate ane expression for its value */
   def evaluate(expression: ast.Expr): Value =
@@ -94,25 +108,126 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
       case ast.Number(value, loc) => Value.Number(value)
       case ast.Identifier(name, loc) =>
         searchScope(name).getValue.getOrElse(
-          throw ExecutionException.errorUninitializedReference(loc)
+          throw errorUninitializedReference(loc)
         )
 
-      case ast.BinaryOp(operator, left, right, loc) => ???
-      case ast.CallFuncExpr(targetFun, args, loc)   => ???
-      case ast.Input(loc)                           => ???
-      case ast.Alloc(expr, loc)                     => ???
-      case ast.VarRef(id, loc)                      => ???
-      case ast.Deref(pointer, loc)                  => ???
-      case ast.Record(fields, loc)                  => ???
-      case ast.FieldAccess(record, field, loc)      => ???
+      case ast.BinaryOp(operator, left, right, loc) =>
+        val leftEval = evaluate(left)
+        val rightEval = evaluate(right)
+
+        operator match
+          case ast.BinaryOperator.+ =>
+            (leftEval, rightEval) match
+              case (Number(l), Number(r)) => Number(l + r)
+              case _                      => throw errorNonIntArithmetics(loc)
+
+          case ast.BinaryOperator.- =>
+            (leftEval, rightEval) match
+              case (Number(l), Number(r)) => Number(l - r)
+              case _                      => throw errorNonIntArithmetics(loc)
+
+          case ast.BinaryOperator.* =>
+            (leftEval, rightEval) match
+              case (Number(l), Number(r)) => Number(l * r)
+              case _                      => throw errorNonIntArithmetics(loc)
+
+          case ast.BinaryOperator./ =>
+            (leftEval, rightEval) match
+              case (Number(l), Number(r)) => Number(l / r)
+              case _                      => throw errorNonIntArithmetics(loc)
+
+          case ast.BinaryOperator.> =>
+            (leftEval, rightEval) match
+              case (Number(l), Number(r)) => Number(if l > r then 1 else 0)
+              case _                      => throw errorNonIntArithmetics(loc)
+
+          case ast.BinaryOperator.== =>
+            (leftEval, rightEval) match
+              case (Number(l), Number(r)) => Number(if l == r then 1 else 0)
+              case (VarPointer(_, lId), VarPointer(_, rId)) =>
+                Number(if lId == rId then 1 else 0)
+              case (HeapPointer(_, lId), HeapPointer(_, rId)) =>
+                Number(if lId == rId then 1 else 0)
+              case _ => throw errorNonIntArithmetics(loc)
+
+      case ast.CallFuncExpr(targetFun, args, loc) =>
+        val funVal = evaluate(targetFun)
+        funVal match
+          case Function(funDecl) =>
+            if funDecl.params.size != args.size then
+              throw errorInvalidArgumentList(loc, funDecl, args.size)
+
+            // -- Prepare new stack frame
+            // - Prepare parameters
+            val newScope = funDecl.params.zip(args).map: (param, arg) =>
+              param.name -> newVar(param.name, Some(evaluate(arg)))
+            .toMap
+
+            localScopes = newScope :: localScopes
+
+            try execute(funDecl.block)
+            catch case ReturnException(value) =>
+              // Pop stack frame
+              localScopes = localScopes.tail
+              return value
+
+            throw Exception("During function call there was no value returned!")
+
+          case _ =>
+            throw errorNonFunctionApplication(loc, funVal)
+      case ast.Input(loc)                      =>
+        try
+          val sb = StringBuilder()
+          var c = stdin.read()
+          // Skip any leading whitespace
+          while (c != -1 && c.toChar.isWhitespace) c = stdin.read()
+          // Read number characters
+          while (c != -1 && !c.toChar.isWhitespace) {
+            sb.append(c.toChar)
+            c = stdin.read()
+          }
+          Number(sb.toString.toInt)
+        catch
+          case e: Throwable => throw ExecutionException.errorIO(loc, e)
+
+      case ast.Alloc(expr, loc)                =>
+        val value = evaluate(expr)
+        val allocId = heapAllocationCounter
+        heapAllocationCounter = HeapAllocationId(heapAllocationCounter.raw + 1)
+        HeapPointer(value, allocId)
+
+      case ast.VarRef(id, loc)                 => ???
+      case ast.Deref(pointer, loc)             => ???
+      case ast.Record(fields, loc)             => ???
+      case ast.FieldAccess(record, field, loc) => ???
 
   /** Execute a statement for its side effect */
-  def execute(statement: Stmt): Unit =
+  def execute(statement: ast.Stmt): Unit =
     statement match
-      case block: ast.StmtInNestedBlock => ???
-      case block: ast.Block             => ???
-      case ast.ReturnStmt(expr, loc)    => ???
-      case ast.VarStmt(decls, loc)      => ???
+      case block: ast.StmtInNestedBlock =>
+        block match
+          case ast.AssignStmt(left, right, loc)               => ???
+          case ast.NestedBlockStmt(body, loc)                 => ???
+          case ast.IfStmt(guard, thenBranch, elseBranch, loc) => ???
+          case ast.WhileStmt(guard, block, loc)               => ???
+          case ast.OutputStmt(expr, loc)                      => ???
+
+      case block: ast.Block =>
+        block match
+          case ast.NestedBlockStmt(body, loc)          => ???
+          case ast.FunBlockStmt(vars, stmts, ret, loc) => ???
+      case ast.ReturnStmt(expr, loc) => ???
+      case ast.VarStmt(decls, loc)   => ???
+
+  def declare(declaration: ast.Decl): Unit =
+    declaration match
+      case i @ ast.IdentifierDecl(name, loc) =>
+        localScopes =
+          localScopes.head + (name -> newVar(name)) :: localScopes.tail
+      case f @ ast.FunDecl(name, params, block, loc) =>
+        globalScope = globalScope + (name -> Function(f))
+
+case class ReturnException(value: Value) extends Exception
 
 case class ExecutionException(message: String, loc: Loc)
     extends ProgramException(message):
@@ -123,7 +238,7 @@ object ExecutionException:
   def errorUndefined(name: String, loc: Loc): ExecutionException =
     ExecutionException(s"Variable $name used before definition", loc)
 
-  def errorMissingMainFunction(program: Program): ExecutionException =
+  def errorMissingMainFunction(program: ast.Program): ExecutionException =
     ExecutionException(
       s"Missing main function, declared functions are ${program.funs.map(_.name)}",
       program.loc
@@ -147,7 +262,7 @@ object ExecutionException:
   def errorNonIntCondition(loc: Loc, value: Value): ExecutionException =
     ExecutionException(s"Non-integer ($value) condition guard", loc)
 
-  def errorNonIntReturn(fun: FunDecl): ExecutionException =
+  def errorNonIntReturn(fun: ast.FunDecl): ExecutionException =
     ExecutionException(
       s"Non-integer return from function ${fun.name}",
       fun.block.ret.expr.loc
@@ -171,12 +286,12 @@ object ExecutionException:
   def errorRecordNestedFields(loc: Loc): ExecutionException =
     ExecutionException("Nested records are not supported, use pointers", loc)
 
-  def errorNotAssignableExpression(expr: Expr): ExecutionException =
+  def errorNotAssignableExpression(expr: ast.Expr): ExecutionException =
     ExecutionException(s"Expression is not assignable ($expr)", expr.loc)
 
   def errorInvalidArgumentList(
     loc: Loc,
-    fun: FunDecl,
+    fun: ast.FunDecl,
     actual: Int
   ): ExecutionException =
     ExecutionException(
