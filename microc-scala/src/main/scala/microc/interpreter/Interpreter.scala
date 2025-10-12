@@ -12,6 +12,7 @@ import java.io.{Reader, Writer}
 /** Used to distinguish different values on the heap */
 opaque type HeapAllocationId = Int
 object HeapAllocationId extends OpaqueValue[HeapAllocationId, Int]
+
 /** Used to distinguish different values on the stack */
 opaque type VariableId = Int
 object VariableId extends OpaqueValue[VariableId, Int]
@@ -25,16 +26,21 @@ enum Value:
   case Null
   case HeapPointer(allocation: HeapAllocation)
   case VarPointer(variable: Variable)
+  case Record(fields: Map[VariableId, Variable])
 
 class HeapAllocation(var value: Value, val id: HeapAllocationId)
-class Variable(val name: String, val id: VariableId, var value: Option[Value] = None)
-
+class Variable(
+  val name: String,
+  val id: VariableId,
+  var value: Option[Value] = None
+)
 
 /** Stateful interpreter of the program */
 class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
   private var heapAllocationCounter: HeapAllocationId = HeapAllocationId(0)
   private var variableCounter: VariableId = VariableId(0)
+
   /** Allocate a new variable and automatically assign a new id to it */
   def newVar(name: String, value: Option[Value] = None): Variable =
     val newId = variableCounter
@@ -160,45 +166,64 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
             // -- Prepare new stack frame
             // - Prepare parameters
-            val newScope = funDecl.params.zip(args).map: (param, arg) =>
-              param.name -> newVar(param.name, Some(evaluate(arg)))
-            .toMap
+            val newScope = funDecl.params
+              .zip(args)
+              .map((param, arg) =>
+                param.name -> newVar(param.name, Some(evaluate(arg)))
+              )
+              .toMap
 
             localScopes = newScope :: localScopes
 
             try execute(funDecl.block)
-            catch case ReturnException(value) =>
-              // Pop stack frame
-              localScopes = localScopes.tail
-              return value
+            catch
+              case ReturnException(value) =>
+                // Pop stack frame
+                localScopes = localScopes.tail
+                return value
 
             throw Exception("During function call there was no value returned!")
 
           case _ =>
             throw errorNonFunctionApplication(loc, funVal)
-      case ast.Input(loc)                      =>
+
+      case ast.Input(loc) =>
         try
           val sb = StringBuilder()
           var c = stdin.read()
           // Skip any leading whitespace
-          while (c != -1 && c.toChar.isWhitespace) c = stdin.read()
+          while c != -1 && c.toChar.isWhitespace do c = stdin.read()
           // Read number characters
-          while (c != -1 && !c.toChar.isWhitespace) {
+          while c != -1 && !c.toChar.isWhitespace do
             sb.append(c.toChar)
             c = stdin.read()
-          }
           Number(sb.toString.toInt)
-        catch
-          case e: Throwable => throw ExecutionException.errorIO(loc, e)
+        catch case e: Throwable => throw ExecutionException.errorIO(loc, e)
 
-      case ast.Alloc(expr, loc)                =>
+      case ast.Alloc(expr, loc) =>
         val value = evaluate(expr)
         val allocId = heapAllocationCounter
         heapAllocationCounter = HeapAllocationId(heapAllocationCounter.raw + 1)
         HeapPointer(HeapAllocation(value, allocId))
 
-      case ast.VarRef(id, loc)                 => ???
-      case ast.Deref(pointer, loc)             => ???
+      case ast.VarRef(id, loc) =>
+        searchScope(id.name) match
+          case ScopeSearch.Local(variable) => VarPointer(variable)
+          case _: ScopeSearch.Global | ScopeSearch.NotFound =>
+            throw ExecutionException.errorUndefined(id.name, loc)
+
+      // TODO: Does not work well with deref into assignment...
+      case ast.Deref(pointer, loc) =>
+        evaluate(pointer) match
+          case Value.HeapPointer(allocation) => allocation.value
+          case Value.VarPointer(variable) =>
+            variable.value match
+              case Some(value) => value
+              case None =>
+                throw ExecutionException.errorUninitializedReference(loc)
+          case v @ _ =>
+            throw ExecutionException.errorNonPointerDereference(loc, v)
+
       case ast.Record(fields, loc)             => ???
       case ast.FieldAccess(record, field, loc) => ???
 
