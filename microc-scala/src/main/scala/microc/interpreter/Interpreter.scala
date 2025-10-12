@@ -15,34 +15,45 @@ enum Value:
   case Function(decl: ast.FunDecl)
   case Null
   case HeapPointer(value: Value)
-  case VarPointer(variable: Binding)
+  case VarPointer(variable: Variable)
 
-/** Mutable bindings */
-class Binding(
-  val name: String,
-  val prev: Option[Binding],
-  var value: Option[Value] = None
-):
-  def find(what: String): Option[Binding] =
-    if name == what then Some(this) else prev.flatMap(_.find(what))
-
-/** LexicalScope shorthand */
-type LexicalScope = Option[Binding]
-extension (scope: LexicalScope)
-  def find(name: String): Option[Binding] =
-    scope.flatMap(_.find(name))
+class Variable(val name: String, var value: Option[Value] = None)
 
 /** Stateful interpreter of the program */
 class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
   private type GlobalScope = Map[String, Function]
-  private type LocalScope = Map[String, Option[Value]]
+  private object GlobalScope:
+    def fromFunctions(functions: List[FunDecl]): GlobalScope =
+      functions.map[(String, Function)](f => f.name -> Function(f)).toMap
+
+  private type LocalScope = Map[String, Variable]
 
   private var localScopes: List[LocalScope] = List.empty
   private var globalScope: GlobalScope = Map.empty
   private val mainName: String = "main"
 
-  def findIdentifier(name: String): Option[Value] = ???
+  private enum ScopeSearch:
+    case Local(variable: Variable)
+    case Global(fun: Function)
+    case NotFound
+
+    /** Get value from whenever it comes from */
+    def getValue: Option[Value] =
+      this match
+        case Local(variable) => variable.value
+        case Global(fun)     => Some(fun)
+        case NotFound        => None
+
+  /** First looks in the top local scope then in global scope */
+  private def searchScope(name: String): ScopeSearch =
+    localScopes.head.get(name) match
+      case Some(value) => ScopeSearch.Local(value)
+
+      case None =>
+        globalScope.get(name) match
+          case Some(fun) => ScopeSearch.Global(fun)
+          case None      => ScopeSearch.NotFound
 
   /**
    * Interprets a program
@@ -59,8 +70,7 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
       case Some(main) =>
         // Bring all functions into scope
-        globalScope =
-          program.funs.map[(String, Function)](f => f.name -> Function(f)).toMap
+        globalScope = GlobalScope.fromFunctions(program.funs)
 
         val mainCallLoc = CodeLoc(0, 0)
         // Call the main function
@@ -83,9 +93,9 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
       case ast.Null(loc)          => Value.Null
       case ast.Number(value, loc) => Value.Number(value)
       case ast.Identifier(name, loc) =>
-        findIdentifier(name) match
-          case Some(id) => id
-          case None => throw ExecutionException.errorUninitializedReference(loc)
+        searchScope(name).getValue.getOrElse(
+          throw ExecutionException.errorUninitializedReference(loc)
+        )
 
       case ast.BinaryOp(operator, left, right, loc) => ???
       case ast.CallFuncExpr(targetFun, args, loc)   => ???
