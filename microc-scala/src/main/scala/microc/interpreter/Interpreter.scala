@@ -1,6 +1,12 @@
 package microc.interpreter
 
-import microc.ast.Loc
+import microc.ast.{
+  DirectFieldWrite,
+  DirectWrite,
+  IndirectFieldWrite,
+  IndirectWrite,
+  Loc
+}
 import microc.cli.Reporter
 import microc.interpreter.ExecutionException.*
 import microc.interpreter.Value.*
@@ -26,7 +32,8 @@ enum Value:
   case Null
   case HeapPointer(allocation: HeapAllocation)
   case VarPointer(variable: Variable)
-  case Record(fields: Map[VariableId, Variable])
+  case Record(fields: Map[String, Variable])
+  case VariableReference(variable: Variable)
 
 class HeapAllocation(var value: Value, val id: HeapAllocationId)
 class Variable(
@@ -49,6 +56,13 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
   private type GlobalScope = Map[String, Function]
   private type LocalScope = Map[String, Variable]
+
+  extension (scopes: List[LocalScope])
+    /** Searches the top scope and throws an exception if it can't find it */
+    def getOrThrow(name: String, loc: Loc)(onFind: Variable => Unit): Unit =
+      scopes.head.get(name) match
+        case Some(variable) => onFind(variable)
+        case None           => throw errorUndefined(name, loc)
 
   private var localScopes: List[LocalScope] = List.empty
   private var globalScope: GlobalScope = Map.empty
@@ -140,6 +154,7 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
           case ast.BinaryOperator./ =>
             (leftEval, rightEval) match
+              case (Number(_), Number(0)) => throw errorDivByZero(loc)
               case (Number(l), Number(r)) => Number(l / r)
               case _                      => throw errorNonIntArithmetics(loc)
 
@@ -210,33 +225,93 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
         searchScope(id.name) match
           case ScopeSearch.Local(variable) => VarPointer(variable)
           case _: ScopeSearch.Global | ScopeSearch.NotFound =>
-            throw ExecutionException.errorUndefined(id.name, loc)
+            throw errorUndefined(id.name, loc)
 
       // TODO: Does not work well with deref into assignment...
       case ast.Deref(pointer, loc) =>
         evaluate(pointer) match
-          case Value.HeapPointer(allocation) => allocation.value
-          case Value.VarPointer(variable) =>
+          case HeapPointer(allocation) => allocation.value
+          case VarPointer(variable) =>
             variable.value match
               case Some(value) => value
-              case None =>
-                throw ExecutionException.errorUninitializedReference(loc)
-          case v @ _ =>
-            throw ExecutionException.errorNonPointerDereference(loc, v)
+              case None        => throw errorUninitializedReference(loc)
+          case else_ => throw errorNonPointerDereference(loc, else_)
 
-      case ast.Record(fields, loc)             => ???
-      case ast.FieldAccess(record, field, loc) => ???
+      case ast.Record(fields, loc) =>
+        val evaluatedFields = fields.map(f =>
+          evaluate(f.expr) match
+            case Record(_) => throw errorRecordNestedFields(loc)
+            case else_     => newVar(f.name, Some(else_))
+        )
+        Record(evaluatedFields.map(v => v.name -> v).toMap)
+
+      case ast.FieldAccess(record, field, loc) =>
+        evaluate(record) match
+          case Record(fields) =>
+            fields.get(field) match
+              case Some(variable) => VariableReference(variable)
+              case None => throw errorNonExistingFieldAccess(loc, field)
+          case else_ => throw errorNonRecordFieldAccess(loc, else_)
 
   /** Execute a statement for its side effect */
-  def execute(statement: ast.Stmt): Unit =
+  private def execute(statement: ast.Stmt): Unit =
     statement match
       case block: ast.StmtInNestedBlock =>
         block match
-          case ast.AssignStmt(left, right, loc)               => ???
-          case ast.NestedBlockStmt(body, loc)                 => ???
-          case ast.IfStmt(guard, thenBranch, elseBranch, loc) => ???
-          case ast.WhileStmt(guard, block, loc)               => ???
-          case ast.OutputStmt(expr, loc)                      => ???
+          case ast.AssignStmt(left, right, loc) =>
+            val rhs = evaluate(right)
+
+            left match
+              case DirectWrite(identifier) =>
+                // Find the variable and write to it
+                localScopes.getOrThrow(identifier.name, loc)(variable =>
+                  variable.value = Some(rhs)
+                )
+
+              case IndirectWrite(deref) =>
+                // Inspect pointer and write to it
+                evaluate(deref.pointer) match
+                  case HeapPointer(allocation) => allocation.value = rhs
+                  case VarPointer(variable)    => variable.value = Some(rhs)
+                  case else_ => throw errorNonPointerDereference(loc, else_)
+
+              case DirectFieldWrite(identifier, field, l) =>
+                localScopes.getOrThrow(identifier.name, loc)(variable =>
+                  variable.value match
+                    case None => throw errorUninitializedReference(loc)
+                    case Some(value) =>
+                      value match
+                        case Record(fields) =>
+                          fields.get(field) match
+                            case Some(fieldVar) => fieldVar.value = Some(rhs)
+                            case None =>
+                              throw errorNonExistingFieldAccess(loc, field)
+                        case else_ =>
+                          throw errorNonRecordFieldAccess(loc, else_)
+                )
+              case IndirectFieldWrite(deref, field, l) => ???
+              case _ => throw errorNotAssignableExpression(left)
+
+          case ast.NestedBlockStmt(body, loc) => body.foreach(execute)
+          case ast.IfStmt(guard, thenBranch, elseBranch, loc) =>
+            evaluate(guard) match
+              case Number(0) => elseBranch.foreach(execute)
+              case Number(_) => execute(thenBranch)
+              case else_     => throw errorNonIntCondition(loc, else_)
+
+          case ast.WhileStmt(guard, block, loc) =>
+            while evaluate(guard) match
+                case Number(0) => false
+                case Number(_) => true
+                case else_     => throw errorNonIntCondition(loc, else_)
+            do execute(block)
+
+          case ast.OutputStmt(expr, loc) =>
+            evaluate(expr) match
+              case Number(num) =>
+                try stdout.write(num)
+                catch case cause: Throwable => errorIO(loc, cause)
+              case else_ => throw errorNonIntOutput(loc, else_)
 
       case block: ast.Block =>
         block match
