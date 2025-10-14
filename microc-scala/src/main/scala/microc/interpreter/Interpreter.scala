@@ -193,9 +193,12 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
             try execute(funDecl.block)
             catch
               case ReturnException(value) =>
-                // Pop stack frame
-                localScopes = localScopes.tail
-                return value
+                value match
+                  case Number(_) =>
+                    // Pop stack frame
+                    localScopes = localScopes.tail
+                    return value
+                  case _ => throw errorNonIntReturn(funDecl)
 
             throw Exception("During function call there was no value returned!")
 
@@ -269,14 +272,16 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                 )
 
               case IndirectWrite(deref) =>
-                // Inspect pointer and write to it
+                // Inspect a pointer and write to it
                 evaluate(deref.pointer) match
                   case HeapPointer(allocation) => allocation.value = rhs
                   case VarPointer(variable)    => variable.value = Some(rhs)
                   case else_ => throw errorNonPointerDereference(loc, else_)
 
               case DirectFieldWrite(identifier, field, l) =>
+                // Get variable
                 localScopes.getOrThrow(identifier.name, loc)(variable =>
+                  // Write into the variable's record value
                   variable.value match
                     case None => throw errorUninitializedReference(loc)
                     case Some(value) =>
@@ -289,7 +294,26 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                         case else_ =>
                           throw errorNonRecordFieldAccess(loc, else_)
                 )
-              case IndirectFieldWrite(deref, field, l) => ???
+              case IndirectFieldWrite(deref, field, l) =>
+                // Get record value from the pointer
+                val record = evaluate(deref.pointer) match
+                  case HeapPointer(allocation) => allocation.value
+
+                  case VarPointer(variable) =>
+                    variable.value.getOrElse(
+                      throw errorUndefined(variable.name, loc)
+                    )
+                  case else_ => throw errorNonPointerDereference(loc, else_)
+
+                // Access the record
+                record match
+                  case Value.Record(fields) =>
+                    fields.get(field) match
+                      case Some(fieldVar) => fieldVar.value = Some(rhs)
+                      case None =>
+                        throw errorNonExistingFieldAccess(loc, field)
+                  case else_ => throw errorNonRecordFieldAccess(loc, record)
+
               case _ => throw errorNotAssignableExpression(left)
 
           case ast.NestedBlockStmt(body, loc) => body.foreach(execute)
@@ -315,12 +339,17 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
       case block: ast.Block =>
         block match
-          case ast.NestedBlockStmt(body, loc)          => ???
-          case ast.FunBlockStmt(vars, stmts, ret, loc) => ???
-      case ast.ReturnStmt(expr, loc) => ???
-      case ast.VarStmt(decls, loc)   => ???
+          case ast.NestedBlockStmt(body, loc) =>
+            body.foreach(execute)
+          case ast.FunBlockStmt(vars, stmts, ret, loc) =>
+            // Function call takes care of the scope
+            vars.foreach(execute)
+            stmts.foreach(execute)
 
-  def declare(declaration: ast.Decl): Unit =
+      case ast.ReturnStmt(expr, loc) => throw ReturnException(evaluate(expr))
+      case ast.VarStmt(decls, loc)   => decls.foreach(declare)
+
+  private def declare(declaration: ast.Decl): Unit =
     declaration match
       case i @ ast.IdentifierDecl(name, loc) =>
         localScopes =
@@ -328,6 +357,7 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
       case f @ ast.FunDecl(name, params, block, loc) =>
         globalScope = globalScope + (name -> Function(f))
 
+/** Used to return a value from a function */
 case class ReturnException(value: Value) extends Exception
 
 case class ExecutionException(message: String, loc: Loc)
