@@ -35,6 +35,20 @@ enum Value:
   case Record(fields: Map[String, Variable])
   case VariableReference(variable: Variable)
 
+  override def toString: String =
+    this match
+      case Number(value)           => value.toString
+      case Function(decl)          => decl.name
+      case Null                    => "null"
+      case HeapPointer(allocation) => allocation.id.toString
+      case VarPointer(variable)    => s"& ${variable.name}"
+      case Record(fields) =>
+        fields
+          .map(f => s"${f._1}:${f._2.value.getOrElse("undefined")}")
+          .mkString("{", ",", "}")
+      case VariableReference(variable) =>
+        variable.value.map(_.toString).getOrElse("undefined")
+
 class HeapAllocation(var value: Value, val id: HeapAllocationId)
 class Variable(
   val name: String,
@@ -105,9 +119,10 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
 
       case Some(main) =>
         // Bring all functions into scope
+        localScopes = Map.empty :: List.empty
         for fun <- program.funs do declare(fun)
 
-        val mainCallLoc = ast.CodeLoc(0, 0)
+        val mainCallLoc = main.loc
         // Call the main function
         val ret = evaluate(
           ast.CallFuncExpr(
@@ -170,6 +185,8 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                 Number(if l.id == r.id then 1 else 0)
               case (HeapPointer(l), HeapPointer(r)) =>
                 Number(if l.id == r.id then 1 else 0)
+              case (Null, Null) => Number(1)
+
               case _ => throw errorNonIntArithmetics(loc)
 
       case ast.CallFuncExpr(targetFun, args, loc) =>
@@ -238,22 +255,24 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
             variable.value match
               case Some(value) => value
               case None        => throw errorUninitializedReference(loc)
+          case Null  => throw errorNullDereference(pointer.loc)
           case else_ => throw errorNonPointerDereference(loc, else_)
 
       case ast.Record(fields, loc) =>
         val evaluatedFields = fields.map(f =>
           evaluate(f.expr) match
-            case Record(_) => throw errorRecordNestedFields(loc)
+            case Record(_) => throw errorRecordNestedFields(f.expr.loc)
             case else_     => newVar(f.name, Some(else_))
         )
         Record(evaluatedFields.map(v => v.name -> v).toMap)
 
       case ast.FieldAccess(record, field, loc) =>
         evaluate(record) match
-          case Record(fields) =>
+          case r @ Record(fields) =>
             fields.get(field) match
-              case Some(variable) => VariableReference(variable)
-              case None => throw errorNonExistingFieldAccess(loc, field)
+              case Some(variable) => variable.value.get
+              case None =>
+                throw errorNonExistingFieldAccess(record.loc, field, r)
           case else_ => throw errorNonRecordFieldAccess(loc, else_)
 
   /** Execute a statement for its side effect */
@@ -276,7 +295,8 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                 evaluate(deref.pointer) match
                   case HeapPointer(allocation) => allocation.value = rhs
                   case VarPointer(variable)    => variable.value = Some(rhs)
-                  case else_ => throw errorNonPointerDereference(loc, else_)
+                  case Null  => throw errorNullDereference(deref.loc)
+                  case else_ => throw errorNonPointerDereference(deref.pointer.loc, else_)
 
               case DirectFieldWrite(identifier, field, l) =>
                 // Get variable
@@ -286,14 +306,15 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                     case None => throw errorUninitializedReference(loc)
                     case Some(value) =>
                       value match
-                        case Record(fields) =>
+                        case r @ Record(fields) =>
                           fields.get(field) match
                             case Some(fieldVar) => fieldVar.value = Some(rhs)
                             case None =>
-                              throw errorNonExistingFieldAccess(loc, field)
+                              throw errorNonExistingFieldAccess(l, field, r)
                         case else_ =>
                           throw errorNonRecordFieldAccess(loc, else_)
                 )
+
               case IndirectFieldWrite(deref, field, l) =>
                 // Get record value from the pointer
                 val record = evaluate(deref.pointer) match
@@ -303,15 +324,16 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                     variable.value.getOrElse(
                       throw errorUndefined(variable.name, loc)
                     )
-                  case else_ => throw errorNonPointerDereference(loc, else_)
+                  case Null  => throw errorNullDereference(deref.loc)
+                  case else_ => throw errorNonPointerDereference(deref.pointer.loc, else_)
 
                 // Access the record
                 record match
-                  case Value.Record(fields) =>
+                  case r @ Record(fields) =>
                     fields.get(field) match
                       case Some(fieldVar) => fieldVar.value = Some(rhs)
                       case None =>
-                        throw errorNonExistingFieldAccess(loc, field)
+                        throw errorNonExistingFieldAccess(l, field, r)
                   case else_ => throw errorNonRecordFieldAccess(loc, record)
 
               case _ => throw errorNotAssignableExpression(left)
@@ -333,7 +355,8 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
           case ast.OutputStmt(expr, loc) =>
             evaluate(expr) match
               case Number(num) =>
-                try stdout.write(num)
+                try
+                  stdout.append(s"$num\n")
                 catch case cause: Throwable => errorIO(loc, cause)
               case else_ => throw errorNonIntOutput(loc, else_)
 
@@ -345,6 +368,7 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
             // Function call takes care of the scope
             vars.foreach(execute)
             stmts.foreach(execute)
+            execute(ret)
 
       case ast.ReturnStmt(expr, loc) => throw ReturnException(evaluate(expr))
       case ast.VarStmt(decls, loc)   => decls.foreach(declare)
@@ -381,8 +405,15 @@ object ExecutionException:
   def errorNonRecordFieldAccess(loc: Loc, value: Value): ExecutionException =
     ExecutionException(s"Non-record ($value) field access", loc)
 
-  def errorNonExistingFieldAccess(loc: Loc, field: String): ExecutionException =
-    ExecutionException(s"Non-existing field ($field) access", loc)
+  def errorNonExistingFieldAccess(
+    loc: Loc,
+    field: String,
+    record: Record
+  ): ExecutionException =
+    ExecutionException(
+      s"Non-existing field ($field) access in ${record.toString}",
+      loc
+    )
 
   def errorNullDereference(loc: Loc): ExecutionException =
     ExecutionException(s"Null-pointer pointer dereference", loc)
