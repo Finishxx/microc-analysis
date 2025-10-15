@@ -2,13 +2,15 @@ package microc.interpreter
 
 import microc.ast.{CodeLoc, Program}
 import microc.util.CharacterSets.NL
-import microc.{Examples, MicrocSupport}
+import microc.MicrocSupport
 import munit.FunSuite
 
 import java.io.{Reader, StringReader, StringWriter, Writer}
 import scala.annotation.tailrec
 
-class InterpreterTest extends FunSuite with MicrocSupport with Examples:
+// TODO: 4. enable tests
+@munit.IgnoreSuite
+class InterpreterTest extends FunSuite with MicrocSupport:
 
   test("basic") {
     assertEquals(
@@ -225,15 +227,15 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("nested block") {
     assertEquals(
       run("""
-          | main() {
-          |   var x;
-          |   x = 1;
-          |   {
-          |     x = x + 41;
-          |   }
-          |   return x;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var x;
+            |   x = 1;
+            |   {
+            |     x = x + 41;
+            |   }
+            |   return x;
+            | }
+            |""".stripMargin),
       Right(Result(42))
     )
   }
@@ -271,14 +273,14 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("basic pointer") {
     assertEquals(
       run("""
-          | main() {
-          |   var x, y;
-          |   x = 43;
-          |   y = &x;
-          |   *y = *y - 1;
-          |   return x;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var x, y;
+            |   x = 43;
+            |   y = &x;
+            |   *y = *y - 1;
+            |   return x;
+            | }
+            |""".stripMargin),
       Right(Result(42))
     )
   }
@@ -286,15 +288,15 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("double pointer") {
     assertEquals(
       run("""
-          | main() {
-          |   var x, y, z;
-          |   x = 43;
-          |   y = &x;
-          |   z = &y;
-          |   **z = *y - 1;
-          |   return x;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var x, y, z;
+            |   x = 43;
+            |   y = &x;
+            |   z = &y;
+            |   **z = *y - 1;
+            |   return x;
+            | }
+            |""".stripMargin),
       Right(Result(42))
     )
   }
@@ -302,12 +304,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("return non-int from main") {
     assertEquals(
       run("""
-          | main() {
-          |   var x; 
-          |   x = 1;
-          |   return &x;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var x; 
+            |   x = 1;
+            |   return &x;
+            | }
+            |""".stripMargin),
       Left(
         ExecutionException(
           "Non-integer return from function main",
@@ -320,11 +322,11 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("uninitialized variable 1") {
     assertEquals(
       run("""
-          | main() {
-          |   var x; 
-          |   return x;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var x; 
+            |   return x;
+            | }
+            |""".stripMargin),
       Left(ExecutionException("Uninitialized variable", CodeLoc(4, 11)))
     )
   }
@@ -332,12 +334,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("uninitialized variable 2") {
     assertEquals(
       run("""
-          | main() {
-          |   var x;
-          |   *x = 1;
-          |   return x;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var x;
+            |   *x = 1;
+            |   return x;
+            | }
+            |""".stripMargin),
       Left(ExecutionException("Uninitialized variable", CodeLoc(4, 5)))
     )
   }
@@ -345,12 +347,12 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("basic records") {
     assertEquals(
       run("""
-          | main() {
-          |   var r;
-          |   r = { x: 1, y: 41};
-          |   return r.x + r.y;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var r;
+            |   r = { x: 1, y: 41};
+            |   return r.x + r.y;
+            | }
+            |""".stripMargin),
       Right(Result(42))
     )
   }
@@ -406,13 +408,13 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("direct field assign") {
     assertEquals(
       run("""
-          | main() {
-          |   var r;
-          |   r = { x: 1 };
-          |   r.x = 42;
-          |   return r.x;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var r;
+            |   r = { x: 1 };
+            |   r.x = 42;
+            |   return r.x;
+            | }
+            |""".stripMargin),
       Right(Result(42))
     )
   }
@@ -420,15 +422,15 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("indirect field assign") {
     assertEquals(
       run("""
-          | main() {
-          |   var r, s, t;
-          |   r = { x: 1 };
-          |   s = &r;
-          |   t = &s;
-          |   (**t).x = 42;
-          |   return r.x;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var r, s, t;
+            |   r = { x: 1 };
+            |   s = &r;
+            |   t = &s;
+            |   (**t).x = 42;
+            |   return r.x;
+            | }
+            |""".stripMargin),
       Right(Result(42))
     )
   }
@@ -436,14 +438,14 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("nested records") {
     assertEquals(
       run("""
-          | main() {
-          |   var r, s;
-          |   r = { a: 1 };
-          |   s = { a: &r, b: 2 };
-          |   (*(s.a)).a = 40 + s.b;
-          |   return r.a;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var r, s;
+            |   r = { a: 1 };
+            |   s = { a: &r, b: 2 };
+            |   (*(s.a)).a = 40 + s.b;
+            |   return r.a;
+            | }
+            |""".stripMargin),
       Right(Result(42))
     )
   }
@@ -451,13 +453,13 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("missing fields") {
     assertEquals(
       run("""
-          | main() {
-          |   var r;
-          |   r = { a: 1 };
-          |   r.b = 1;
-          |   return r.b;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var r;
+            |   r = { a: 1 };
+            |   r.b = 1;
+            |   return r.b;
+            | }
+            |""".stripMargin),
       Left(
         ExecutionException(
           "Non-existing field (b) access in {a:1}",
@@ -491,16 +493,16 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("assign to records") {
     assertEquals(
       run("""
-          | main() {
-          |   var r,s;
-          |   r = { a: null, b: null };
-          |   s = { c: 1 };
-          |   r.a = &s;
-          |   r.b = &s;
-          |   s.c = 2;
-          |   return (*(r.a)).c + (*(r.b)).c;
-          | }
-          |""".stripMargin),
+            | main() {
+            |   var r,s;
+            |   r = { a: null, b: null };
+            |   s = { c: 1 };
+            |   r.a = &s;
+            |   r.b = &s;
+            |   s.c = 2;
+            |   return (*(r.a)).c + (*(r.b)).c;
+            | }
+            |""".stripMargin),
       Right(Result(4))
     )
   }
@@ -508,16 +510,16 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("records copy 1") {
     assertEquals(
       run("""
-           | main() {
-           |   var a,b;
-           |   a = { n:1 };
-           |   b = a;
-           |   b.n = 2;
-           |   output a.n;
-           |   output b.n;
-           |   return 0;
-           | }
-           |""".stripMargin),
+            | main() {
+            |   var a,b;
+            |   a = { n:1 };
+            |   b = a;
+            |   b.n = 2;
+            |   output a.n;
+            |   output b.n;
+            |   return 0;
+            | }
+            |""".stripMargin),
       Right(Result(0, "1" + NL + "2"))
     )
   }
@@ -525,22 +527,22 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("records copy 2") {
     assertEquals(
       run("""
-           | main() {
-           |   var a,b,c,d;
-           |   a = { n:1 };
-           |   b = { m: &a };
-           |   c = b;
-           |   d = a;
-           |   d.n = 2;
-           |   (*b.m).n = 3;
-           |   (*c.m).n = 4;
-           |   output a.n;
-           |   output (*b.m).n;
-           |   output (*c.m).n;
-           |   output d.n;
-           |   return 0;
-           | }
-           |""".stripMargin),
+            | main() {
+            |   var a,b,c,d;
+            |   a = { n:1 };
+            |   b = { m: &a };
+            |   c = b;
+            |   d = a;
+            |   d.n = 2;
+            |   (*b.m).n = 3;
+            |   (*c.m).n = 4;
+            |   output a.n;
+            |   output (*b.m).n;
+            |   output (*c.m).n;
+            |   output d.n;
+            |   return 0;
+            | }
+            |""".stripMargin),
       Right(Result(0, "4" + NL + "4" + NL + "4" + NL + "2"))
     )
   }
@@ -548,22 +550,22 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("records with functions") {
     assertEquals(
       run("""
-          | inc(s) {
-          |   (*s).c = (*s).c + 1;
-          |   return *s;
-          | }
-          |
-          | new() {
-          |   return { c: 0, inc: inc };
-          | }
-          |
-          | main() {
-          |   var c, p;
-          |   c = new();
-          |   p = &c;
-          |   return ((((c.inc)(p)).inc)(p)).c;
-          | }
-          |""".stripMargin),
+            | inc(s) {
+            |   (*s).c = (*s).c + 1;
+            |   return *s;
+            | }
+            |
+            | new() {
+            |   return { c: 0, inc: inc };
+            | }
+            |
+            | main() {
+            |   var c, p;
+            |   c = new();
+            |   p = &c;
+            |   return ((((c.inc)(p)).inc)(p)).c;
+            | }
+            |""".stripMargin),
       Right(Result(2))
     )
   }
@@ -617,21 +619,21 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("while") {
     assertEquals(
       run("""
-          | fac(n) {
-          |   var x;
-          |   x = 1;
-          |   while (n > 0) {
-          |     x = x * n;
-          |     n = n - 1;
-          |   }
-          |
-          |   return x;
-          | }
-          |
-          | main() {
-          |   return fac(5);
-          | }
-          |""".stripMargin),
+            | fac(n) {
+            |   var x;
+            |   x = 1;
+            |   while (n > 0) {
+            |     x = x * n;
+            |     n = n - 1;
+            |   }
+            |
+            |   return x;
+            | }
+            |
+            | main() {
+            |   return fac(5);
+            | }
+            |""".stripMargin),
       Right(Result(120))
     )
   }
@@ -639,21 +641,21 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
   test("while 2") {
     assertEquals(
       run("""
-          | sum(n) {
-          |   var x;
-          |   x = 0;
-          |   while (n > 0) {
-          |     x = x + 1;
-          |     n = n - 1;
-          |   }
-          |
-          |   return x;
-          | }
-          |
-          | main() {
-          |   return sum(50000);
-          | }
-          |""".stripMargin),
+            | sum(n) {
+            |   var x;
+            |   x = 0;
+            |   while (n > 0) {
+            |     x = x + 1;
+            |     n = n - 1;
+            |   }
+            |
+            |   return x;
+            | }
+            |
+            | main() {
+            |   return sum(50000);
+            | }
+            |""".stripMargin),
       Right(Result(50000))
     )
   }
@@ -690,14 +692,6 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
     )
   }
 
-  test("factorial") {
-    assertEquals(run(ExampleRecursiveFactorial), Right(Result(120)))
-  }
-
-  test("map") {
-    assertEquals(run(ExampleMapInc), Right(Result(0, (1 to 42).mkString("\n"))))
-  }
-
   // ------------------------------------------------------------------
   // HELPERS
   // ------------------------------------------------------------------
@@ -709,7 +703,7 @@ class InterpreterTest extends FunSuite with MicrocSupport with Examples:
     stdin: Reader,
     stdout: Writer
   ): Interpreter =
-    new Interpreter(program, stdin, stdout);
+    new Interpreter(program, stdin, stdout)
 
   def run(
     code: String,
