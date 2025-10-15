@@ -39,7 +39,7 @@ enum Value:
   override def toString: String =
     this match
       case Number(value)           => value.toString
-      case Function(decl)          => decl.name
+      case Function(decl)          => s"<fun: ${decl.name}>"
       case Null                    => "null"
       case HeapPointer(allocation) => allocation.id.toString
       case VarPointer(variable)    => s"& ${variable.name}"

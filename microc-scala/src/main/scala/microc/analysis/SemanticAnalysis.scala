@@ -144,11 +144,27 @@ class SemanticAnalysis:
 
       case expr: Expr =>
         expr match
-          case Null(loc)                       => State.pure(ok)
-          case Number(value, loc)              => State.pure(ok)
-          case Input(loc)                      => State.pure(ok)
-          case Alloc(expr, loc)                => analyzeNode(expr)
-          case Deref(pointer, loc)             => analyzeNode(pointer)
+          case Null(loc)          => State.pure(ok)
+          case Number(value, loc) => State.pure(ok)
+          case Input(loc)         => State.pure(ok)
+          case Alloc(expr, loc)   => analyzeNode(expr)
+          case Deref(pointer, loc) =>
+            /*pointer match
+               case Identifier(name, loc) =>
+                for
+                  state <- State.get[Env]
+                  errs <- State.pure(state.get(name) match
+                    case Some(value) =>
+                      value match
+                        case FunDecl(name, params, block, loc) =>
+                          ???
+                        case _ => ok
+                    case None => ok
+                  )
+                  s <- analyzeNode(pointer)
+                yield errs |+| s*/
+              analyzeNode(pointer)
+
           case FieldAccess(record, field, loc) => analyzeNode(record)
 
           case id @ Identifier(name, loc) =>
@@ -174,8 +190,12 @@ class SemanticAnalysis:
           case VarRef(id, loc) =>
             for env <- State.get
             yield
-              if env.contains(id.name) then ok
-              else err.undeclaredIdentifier(id.name, expr.loc)
+              env.get(id.name) match {
+                case Some(_: FunDecl) => err.functionDeref(loc)
+                case Some(_) => ok
+                case None => err.undeclaredIdentifier(id.name, expr.loc)
+              }
+              
 
           case Record(fields, loc) =>
             // "duplicate field name 'a'"
@@ -359,6 +379,12 @@ class SemanticAnalysis:
           "nested record are not allowed",
           nest.loc
         )
+      )
+
+    def functionDeref(loc: Loc): ErrType =
+      invalid(            "cannot take an address of a function",
+            loc
+          
       )
 
     def cannotAssignToAFunction(location: Loc): ErrType =
