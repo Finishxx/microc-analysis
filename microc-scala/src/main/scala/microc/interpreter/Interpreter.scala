@@ -305,7 +305,7 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
         evaluate(record).getField(
           field,
           v => ret = v.value.get,
-          record.loc,
+          loc,
           loc
         )
         ret
