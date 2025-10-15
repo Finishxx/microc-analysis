@@ -185,7 +185,11 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                 Number(if l.id == r.id then 1 else 0)
               case (HeapPointer(l), HeapPointer(r)) =>
                 Number(if l.id == r.id then 1 else 0)
-              case (Null, Null) => Number(1)
+              case (Null, Null)           => Number(1)
+              case (VarPointer(_), Null)  => Number(0)
+              case (Null, VarPointer(_))  => Number(0)
+              case (HeapPointer(_), Null) => Number(0)
+              case (Null, HeapPointer(_)) => Number(0)
 
               case _ => throw errorNonIntArithmetics(loc)
 
@@ -295,8 +299,9 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                 evaluate(deref.pointer) match
                   case HeapPointer(allocation) => allocation.value = rhs
                   case VarPointer(variable)    => variable.value = Some(rhs)
-                  case Null  => throw errorNullDereference(deref.loc)
-                  case else_ => throw errorNonPointerDereference(deref.pointer.loc, else_)
+                  case Null => throw errorNullDereference(deref.loc)
+                  case else_ =>
+                    throw errorNonPointerDereference(deref.pointer.loc, else_)
 
               case DirectFieldWrite(identifier, field, l) =>
                 // Get variable
@@ -324,8 +329,9 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
                     variable.value.getOrElse(
                       throw errorUndefined(variable.name, loc)
                     )
-                  case Null  => throw errorNullDereference(deref.loc)
-                  case else_ => throw errorNonPointerDereference(deref.pointer.loc, else_)
+                  case Null => throw errorNullDereference(deref.loc)
+                  case else_ =>
+                    throw errorNonPointerDereference(deref.pointer.loc, else_)
 
                 // Access the record
                 record match
@@ -355,8 +361,7 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
           case ast.OutputStmt(expr, loc) =>
             evaluate(expr) match
               case Number(num) =>
-                try
-                  stdout.append(s"$num\n")
+                try stdout.append(s"$num\n")
                 catch case cause: Throwable => errorIO(loc, cause)
               case else_ => throw errorNonIntOutput(loc, else_)
 
