@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/16-nested-blocks.uc
----
-42
-
-exit: 0

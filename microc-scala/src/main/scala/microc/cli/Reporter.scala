@@ -8,7 +8,7 @@ class Reporter(source: String, fileName: Option[String] = None):
   private val prefix = fileName.map(_ + ":").getOrElse("")
 
   def formatError(kind: String, message: String, loc: Loc): String =
-    s"""$prefix[$loc]: $kind error: $message
+    s"""$prefix$loc: $kind error: $message
        |  ${lineContent(loc.line)}
        |  ${" " * (loc.col - 1)}^
        |""".stripMargin

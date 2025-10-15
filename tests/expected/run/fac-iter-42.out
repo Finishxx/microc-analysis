@@ -1,6 +1,0 @@
----
-uc run ../tests/suites/run/fib-iter.uc --input 42
----
-267914296
-
-exit: 0

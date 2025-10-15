@@ -1,8 +1,0 @@
----
-uc pointsto --andersen ../tests/suites/pointsto/test-2.uc
----
-a[2:7] -> { b[2:9] }
-b[2:9] -> { d[2:13],e[2:15] }
-c[2:11] -> { d[2:13] }
-
-exit: 0

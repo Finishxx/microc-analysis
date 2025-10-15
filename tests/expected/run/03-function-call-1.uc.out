@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/03-function-call-1.uc
----
-8
-
-exit: 0

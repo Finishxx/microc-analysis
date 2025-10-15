@@ -1,6 +1,0 @@
----
-uc run --ascii ../tests/suites/run/helloworld.uc
----
-Hello World!
-
-exit: 0

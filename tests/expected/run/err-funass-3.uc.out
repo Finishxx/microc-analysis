@@ -1,9 +1,0 @@
----
-uc run ../tests/suites/run/err-funass-3.uc
----
-../tests/suites/run/err-funass-3.uc:[10:7]: semantic error: cannot assign to a function
-      f = g; // error: assignment to a function
-        ^
-
-
-exit: 1

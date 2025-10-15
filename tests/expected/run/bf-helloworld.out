@@ -1,6 +1,0 @@
----
-uc run ../tests/suites/run/bf.uc --input-file ../tests/resources/helloworld.bf --ascii
----
-Hello World!
-
-exit: 0

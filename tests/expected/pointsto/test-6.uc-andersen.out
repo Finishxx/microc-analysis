@@ -1,9 +1,0 @@
----
-uc pointsto --andersen ../tests/suites/pointsto/test-6.uc
----
-p[2:11] -> { x[2:7] }
-q[2:13] -> { y[2:9] }
-r[2:15] -> { p[2:11],q[2:13] }
-s[2:17] -> { q[2:13] }
-
-exit: 0

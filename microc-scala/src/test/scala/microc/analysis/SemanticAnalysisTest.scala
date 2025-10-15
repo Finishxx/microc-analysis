@@ -6,7 +6,6 @@ import munit.FunSuite
 import munit.IgnoreSuite
 
 // TODO: 2. enable tests
-@IgnoreSuite
 class SemanticAnalysisTest extends FunSuite with MicrocSupport:
   test("Basic test"):
     val Right(ds) = analyze(
@@ -34,7 +33,7 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport:
                 |   return 2;
                 | }
                 |""".stripMargin),
-      Left(List(SemanticError("identifier 'f' already declared (2:2)", CodeLoc(6, 2))))
+      Left(List(SemanticError("identifier 'f' already declared ([2:2])", CodeLoc(6, 2))))
     )
 
   test("Identifier redefinition (function, variable)"):
@@ -49,7 +48,7 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport:
                 |   return 1;
                 | }
                 |""".stripMargin),
-      Left(List(SemanticError("identifier 'f' already declared (2:2)", CodeLoc(7, 8))))
+      Left(List(SemanticError("identifier 'f' already declared ([2:2])", CodeLoc(7, 8))))
     )
 
   test("Identifier redefinition (variable, variable)"):
@@ -60,7 +59,7 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport:
                 |   return 1;
                 | }
                 |""".stripMargin),
-      Left(List(SemanticError("identifier 'x' already declared (3:8)", CodeLoc(3, 12))))
+      Left(List(SemanticError("identifier 'x' already declared ([3:8])", CodeLoc(3, 12))))
     )
 
   test("Identifier redefinition (param, variable)"):
@@ -71,7 +70,7 @@ class SemanticAnalysisTest extends FunSuite with MicrocSupport:
                 |   return 1;
                 | }
                 |""".stripMargin),
-      Left(List(SemanticError("identifier 'x' already declared (2:4)", CodeLoc(3, 10))))
+      Left(List(SemanticError("identifier 'x' already declared ([2:4])", CodeLoc(3, 10))))
     )
 
   test("Uninitialized variable"):

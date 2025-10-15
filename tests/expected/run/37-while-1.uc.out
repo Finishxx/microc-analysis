@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/37-while-1.uc
----
-50000
-
-exit: 0

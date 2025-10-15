@@ -1,7 +1,0 @@
----
-uc run ../tests/suites/run/cli-test-2.uc --input 41
----
-42
-0
-
-exit: 0

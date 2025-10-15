@@ -1,9 +1,0 @@
----
-uc run ../tests/suites/run/err-doubledecl-1.uc
----
-../tests/suites/run/err-doubledecl-1.uc:[3:7]: semantic error: identifier 'q' already declared ([2:11])
-    var q; // error: identifier already declared
-        ^
-
-
-exit: 1

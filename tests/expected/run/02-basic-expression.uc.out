@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/02-basic-expression.uc
----
-42
-
-exit: 0

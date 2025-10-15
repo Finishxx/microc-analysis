@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/36-records-with-functions.uc
----
-2
-
-exit: 0

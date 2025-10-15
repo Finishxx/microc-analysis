@@ -4,7 +4,7 @@ trait Loc extends Ordered[Loc]:
   def line: Int
   def col: Int
 
-  override def toString: String = s"[$line:$col]"
+  override def toString: String = s"$line:$col"
 
 /**
  * A source code location of an AST node.

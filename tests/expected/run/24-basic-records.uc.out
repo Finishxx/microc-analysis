@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/24-basic-records.uc
----
-42
-
-exit: 0

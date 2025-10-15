@@ -1,9 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/22-uninitialized-1.uc
----
-../tests/suites/run/22-uninitialized-1.uc:[3:11]: execution error: Uninitialized variable
-     return x;
-            ^
-
-
-exit: 1

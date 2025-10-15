@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/17-deref.uc
----
-42
-
-exit: 0

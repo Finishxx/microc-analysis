@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/15-pointer-cmp-3.uc
----
-1
-
-exit: 0

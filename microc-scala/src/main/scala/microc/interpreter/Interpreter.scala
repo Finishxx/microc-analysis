@@ -1,6 +1,7 @@
 package microc.interpreter
 
 import microc.ast.{
+  Deref,
   DirectFieldWrite,
   DirectWrite,
   IndirectFieldWrite,
@@ -58,6 +59,39 @@ class Variable(
 
 /** Stateful interpreter of the program */
 class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
+
+  extension (deref: Deref)
+    def deref(
+      onHeap: HeapAllocation => Unit,
+      onVar: Variable => Unit
+    ): Unit =
+      evaluate(deref.pointer) match
+        case HeapPointer(allocation) => onHeap(allocation)
+        case VarPointer(variable)    => onVar(variable)
+        case Null                    => throw errorNullDereference(deref.loc)
+        case else_ =>
+          throw errorNonPointerDereference(deref.pointer.loc, else_)
+
+  extension (value: Value)
+    def getField(
+      field: String,
+      onSuccess: Variable => Unit,
+      nonFieldLoc: Loc,
+      nonRecordLoc: Loc
+    ): Unit =
+      value match
+        case r @ Record(fields) =>
+          fields.get(field) match
+            case Some(fieldVar) => onSuccess(fieldVar)
+            case None =>
+              throw errorNonExistingFieldAccess(nonFieldLoc, field, r)
+        case else_ => throw errorNonRecordFieldAccess(nonRecordLoc, else_)
+
+    def copy(): Value =
+      value match
+        case Record(fields) =>
+          Record(fields.map((n, v) => n -> newVar(n, v.value)))
+        case _ => value
 
   private var heapAllocationCounter: HeapAllocationId = HeapAllocationId(0)
   private var variableCounter: VariableId = VariableId(0)
@@ -214,12 +248,8 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
             try execute(funDecl.block)
             catch
               case ReturnException(value) =>
-                value match
-                  case Number(_) =>
-                    // Pop stack frame
-                    localScopes = localScopes.tail
-                    return value
-                  case _ => throw errorNonIntReturn(funDecl)
+                localScopes = localScopes.tail
+                return value
 
             throw Exception("During function call there was no value returned!")
 
@@ -271,19 +301,21 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
         Record(evaluatedFields.map(v => v.name -> v).toMap)
 
       case ast.FieldAccess(record, field, loc) =>
-        evaluate(record) match
-          case r @ Record(fields) =>
-            fields.get(field) match
-              case Some(variable) => variable.value.get
-              case None =>
-                throw errorNonExistingFieldAccess(record.loc, field, r)
-          case else_ => throw errorNonRecordFieldAccess(loc, else_)
+        var ret: Value = null
+        evaluate(record).getField(
+          field,
+          v => ret = v.value.get,
+          record.loc,
+          loc
+        )
+        ret
 
   /** Execute a statement for its side effect */
   private def execute(statement: ast.Stmt): Unit =
     statement match
       case block: ast.StmtInNestedBlock =>
         block match
+
           case ast.AssignStmt(left, right, loc) =>
             val rhs = evaluate(right)
 
@@ -291,56 +323,39 @@ class Interpreter(program: ast.Program, stdin: Reader, stdout: Writer):
               case DirectWrite(identifier) =>
                 // Find the variable and write to it
                 localScopes.getOrThrow(identifier.name, loc)(variable =>
-                  variable.value = Some(rhs)
+                  variable.value = Some(rhs.copy())
                 )
 
               case IndirectWrite(deref) =>
                 // Inspect a pointer and write to it
-                evaluate(deref.pointer) match
-                  case HeapPointer(allocation) => allocation.value = rhs
-                  case VarPointer(variable)    => variable.value = Some(rhs)
-                  case Null => throw errorNullDereference(deref.loc)
-                  case else_ =>
-                    throw errorNonPointerDereference(deref.pointer.loc, else_)
+                deref.deref(a => a.value = rhs, v => v.value = Some(rhs.copy()))
 
-              case DirectFieldWrite(identifier, field, l) =>
+              case DirectFieldWrite(identifier, field, fieldLoc) =>
                 // Get variable
                 localScopes.getOrThrow(identifier.name, loc)(variable =>
                   // Write into the variable's record value
                   variable.value match
                     case None => throw errorUninitializedReference(loc)
                     case Some(value) =>
-                      value match
-                        case r @ Record(fields) =>
-                          fields.get(field) match
-                            case Some(fieldVar) => fieldVar.value = Some(rhs)
-                            case None =>
-                              throw errorNonExistingFieldAccess(l, field, r)
-                        case else_ =>
-                          throw errorNonRecordFieldAccess(loc, else_)
+                      value.getField(
+                        field,
+                        f => f.value = Some(rhs.copy()),
+                        fieldLoc,
+                        loc
+                      )
                 )
 
-              case IndirectFieldWrite(deref, field, l) =>
+              case IndirectFieldWrite(deref, field, _) =>
                 // Get record value from the pointer
-                val record = evaluate(deref.pointer) match
-                  case HeapPointer(allocation) => allocation.value
-
-                  case VarPointer(variable) =>
-                    variable.value.getOrElse(
-                      throw errorUndefined(variable.name, loc)
-                    )
-                  case Null => throw errorNullDereference(deref.loc)
-                  case else_ =>
-                    throw errorNonPointerDereference(deref.pointer.loc, else_)
-
+                var record: Value = null
+                deref.deref(
+                  a => record = a.value,
+                  v =>
+                    record =
+                      v.value.getOrElse(throw errorUndefined(v.name, loc))
+                )
                 // Access the record
-                record match
-                  case r @ Record(fields) =>
-                    fields.get(field) match
-                      case Some(fieldVar) => fieldVar.value = Some(rhs)
-                      case None =>
-                        throw errorNonExistingFieldAccess(l, field, r)
-                  case else_ => throw errorNonRecordFieldAccess(loc, record)
+                record.getField(field, f => f.value = Some(rhs.copy()), deref.loc, loc)
 
               case _ => throw errorNotAssignableExpression(left)
 

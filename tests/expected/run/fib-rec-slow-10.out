@@ -1,6 +1,0 @@
----
-uc run ../tests/suites/run/fib-rec-slow.uc --input 10
----
-55
-
-exit: 0

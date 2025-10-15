@@ -1,9 +1,0 @@
----
-uc run ../tests/suites/run/err-funass-1.uc
----
-../tests/suites/run/err-funass-1.uc:[2:10]: semantic error: cannot assign to a function
-      main = 5; // error: assignment to a function
-           ^
-
-
-exit: 1

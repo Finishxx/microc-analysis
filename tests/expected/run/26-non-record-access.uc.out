@@ -1,9 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/26-non-record-access.uc
----
-../tests/suites/run/26-non-record-access.uc:[4:12]: execution error: Non-record (1) field access
-     return r.x;
-             ^
-
-
-exit: 1

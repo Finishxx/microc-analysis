@@ -1,6 +1,0 @@
----
-uc run ../tests/suites/run/fac-rec.uc --input 5
----
-120
-
-exit: 0

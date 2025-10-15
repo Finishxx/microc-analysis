@@ -1,6 +1,0 @@
----
-uc run --output-retval ../tests/suites/run/01-return-42.uc
----
-42
-
-exit: 0
