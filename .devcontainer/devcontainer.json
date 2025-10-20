@@ -1,24 +1,15 @@
 {
   "name": "microc-scala",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-  "features": {
-    "ghcr.io/devcontainers-extra/features/scala-sdkman:2": {
-      "version": "3.5.2",
-      "jdkVersion": "17"
-    },
-    "ghcr.io/devcontainers-contrib/features/sbt-sdkman:2": {
-      "jdkVersion": "17"
-    }
+  "build": {
+    "context": "..",
+    "dockerfile": "Dockerfile"
   },
   "customizations": {
     "vscode": {
       "settings": {},
-      "extensions": [
-        "vscjava.vscode-java-pack",
-        "scalameta.metals"
-      ]
+      "extensions": ["vscjava.vscode-java-pack", "scalameta.metals"]
     }
   },
-  "workspaceMount": "source=${localWorkspaceFolder}/..,target=/workspace,type=bind",
-  "workspaceFolder": "/workspace/microc-scala"
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceFolder": "/workspace"
 }
