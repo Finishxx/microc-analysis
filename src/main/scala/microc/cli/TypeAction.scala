@@ -1,10 +1,9 @@
 package microc.cli
 
-import microc.{ProgramException, ast}
-import microc.ast.{AstNode, Loc, Program}
 import microc.parser.LLParser
 import microc.util.IOUtil.readAll
 import microc.util.logger.{ConsoleLogger, Debug, NoopLogger}
+import microc.{ProgramException, ast}
 
 import java.io.*
 
@@ -32,32 +31,34 @@ class TypeAction(
         System.err.println(e.format(reporter))
         1
 
+// 0. Do SemanticAnalysis to get Identifier->Decl
+// 1. Add singular terms - int
+// 2. Go through the AST and do the unification
 
-
-def extractConstraints(program: ast.AstNode): List[TypeConstraint] = ???
-
-
-
-// Expression??
-// Type variable??
-// Constraint??
+/** The result of the type analysis */
+type Types = Map[ast.Decl, Type]
 
 /** [[left]] == [[right]] */
 case class TypeConstraint(left: Type, right: Type)
 
 enum Type:
+
+  var parent: Type = this
+
   /** Concrete type */
   case Int
+
   /** Pointer to */
   case Pointer(to: Type)
+
   /** Function type */
   case Function(args: List[Type], ret: Type)
-  /** Type variable of an expression */
-  case ExpressionVariable(expr: ast.Expr)
-  /** Function name, parameter, local variable */
-  case IdentifierVariable(name: String, loc: Loc)
 
-  // TODO: Maybe def isConcrete()?
+  /** Type variable of a non-identifier expression */
+  case ExpressionVariable(expr: ast.Expr)
+
+  /** Function name, parameter, local variable */
+  case IdentifierVariable(identifier: ast.Identifier)
 
 // TODO: Finish implementation
 enum UnificationError:
