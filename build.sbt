@@ -8,9 +8,10 @@ scalaVersion := "3.5.2"
 
 scalacOptions ++= Seq("-unchecked", "-deprecation", "-feature")
 
-libraryDependencies += "com.lihaoyi" %% "mainargs" % "0.7.6"
-libraryDependencies += "org.scalameta" %% "munit" % "1.2.0" % Test
+libraryDependencies += "com.lihaoyi" %% "mainargs" % "0.7.7"
+libraryDependencies += "org.scalameta" %% "munit" % "1.2.1" % Test
 libraryDependencies += "org.typelevel" %% "cats-core" % "2.13.0"
+libraryDependencies +=  "org.typelevel" %% "cats-collections-core" % "0.9.10"
 
 testFrameworks += new TestFramework("munit.Framework")
 

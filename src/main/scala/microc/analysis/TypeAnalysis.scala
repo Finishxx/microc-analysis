@@ -1,13 +1,39 @@
 package microc.analysis
 
+import cats.collections.DisjointSets
+import cats.data.State
+import cats.syntax.all.*
 import microc.analysis.Type.*
 import microc.ast
 import microc.ast.*
 
 /** The result of the type analysis */
-type Types = Map[ast.Decl, Type]
+type Types = Map[Decl, Type]
+
+type AnalysisState = State[DisjointSets[Type], Unit]
 
 def typeAnalysis(program: Program, declarations: Declarations): Types = ???
+
+/**
+ * A generic, pre-order AST traversal function that applies a stateful action
+ * `f` at each node.
+ *
+ * This function relies on the `children` method of the AstNode.
+ */
+def traverseAstWithState[S, A](
+  node: AstNode,
+  f: AstNode => State[S, A]
+): State[S, Unit] =
+  for
+    _ <- f(node)
+    // Traverse children
+    _ <- node.children.toList
+      .traverse(child => traverseAstWithState(child, f))
+      .void
+  yield ()
+
+/** Given union-ed disjoint sets computes the types */
+def getTypes(sets: DisjointSets[Type]): Types = ???
 
 // 0. Do SemanticAnalysis to get Identifier->Decl
 // 1. Add singular terms - int
@@ -15,7 +41,7 @@ def typeAnalysis(program: Program, declarations: Declarations): Types = ???
 
 /** Generates the constraints for the particular node -> doesn't walk tree! */
 def constraints(
-  node: ast.AstNode,
+  node: AstNode,
   declarations: Declarations
 ): List[TypeConstraint] =
   node match
