@@ -12,22 +12,55 @@ type Types = Map[Decl, Type]
 
 type AnalysisState = State[DisjointSets[Type], Unit]
 
-def typeAnalysis(program: Program, declarations: Declarations): Types = ???
+
+/** ⟦left⟧ == ⟦right⟧ */
+case class TypeConstraint(left: Type, right: Type)
+
+enum Type:
+
+  /** Maybe remove and break referential transparency elsewhere */
+  var parent: Type = this
+
+  /** Fresh type variable - differentiated by loc where they are from */
+  case TypeVariable(from: Loc)
+
+  /** Concrete type */
+  case Int
+
+  /** Pointer to */
+  case PointerType(to: Type)
+
+  /** Function type */
+  case FunctionType(args: List[Type], ret: Type)
+
+  /** Type variable of a non-identifier expression */
+  case ExpressionType(expr: ast.Expr)
+
+  /** Function name, parameter, local variable */
+  case DeclarationType(declaration: ast.Decl)
+
+enum UnificationError:
+  case ConstructorError
+  case ArityError
+
+def typeAnalysis(program: Program, declarations: Declarations): Types =
+  traverseAstWithState(program, node => 
+    val typeConstraints = constraints(node)
+    ???
+  )
+  ???
 
 /**
  * A generic, pre-order AST traversal function that applies a stateful action
- * `f` at each node.
- *
- * This function relies on the `children` method of the AstNode.
+ * [[f]] at each node.
  */
 def traverseAstWithState[S, A](
   node: AstNode,
   f: AstNode => State[S, A]
 ): State[S, Unit] =
   for
-    _ <- f(node)
-    // Traverse children
-    _ <- node.children.toList
+    _ <- f(node) // Traverse this node
+    _ <- node.children.toList // Traverse children
       .traverse(child => traverseAstWithState(child, f))
       .void
   yield ()
@@ -175,33 +208,3 @@ def constraints(
       ??? // TODO: Later when we decide to do records
     case Program(funs, loc) => Nil
 
-/** ⟦left⟧ == ⟦right⟧ */
-case class TypeConstraint(left: Type, right: Type)
-
-enum Type:
-
-  /** Maybe remove and break referential transparency elsewhere */
-  var parent: Type = this
-
-  /** Fresh type variable - differentiated by loc where they are from */
-  case TypeVariable(from: Loc)
-
-  /** Concrete type */
-  case Int
-
-  /** Pointer to */
-  case PointerType(to: Type)
-
-  /** Function type */
-  case FunctionType(args: List[Type], ret: Type)
-
-  /** Type variable of a non-identifier expression */
-  case ExpressionType(expr: ast.Expr)
-
-  /** Function name, parameter, local variable */
-  case DeclarationType(declaration: ast.Decl)
-
-// TODO: Finish implementation
-enum UnificationError:
-  case ConstructorError
-  case ArityError
