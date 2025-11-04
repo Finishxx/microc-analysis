@@ -13,6 +13,9 @@ libraryDependencies += "org.scalameta" %% "munit" % "1.2.1" % Test
 libraryDependencies += "org.typelevel" %% "cats-core" % "2.13.0"
 libraryDependencies +=  "org.typelevel" %% "cats-collections-core" % "0.9.10"
 
+libraryDependencies += "org.scalactic" %% "scalactic" % "3.2.19"
+libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.19" % "test"
+
 testFrameworks += new TestFramework("munit.Framework")
 
 // --------------------------------------------------------------------

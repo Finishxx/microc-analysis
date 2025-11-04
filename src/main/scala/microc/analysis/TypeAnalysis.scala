@@ -10,7 +10,7 @@ import microc.ast.*
 import microc.ast.given
 
 /** The result of the type analysis */
-type Types = Map[Decl, Type]
+type Types = Map[DeclarationType, Type]
 
 type AnalysisState = State[DisjointSets[Type], Unit]
 
@@ -66,10 +66,11 @@ def unifyConstraint(
 ): AnalysisState = ???
 
 def typeAnalysis(program: Program, declarations: Declarations): Types =
-  traverseAstWithState(program, unifyNode(_, declarations))
+  val sets = traverseAstWithState(program, unifyNode(_, declarations))
     .run(DisjointSets(Type.Int))
-
-  ???
+    .value
+    ._1
+  getTypes(sets)
 
 /**
  * A generic, pre-order AST traversal function that applies a stateful action
@@ -171,8 +172,8 @@ def constraints(
                   // X = E: ⟦X⟧ = ⟦E⟧
                   List(
                     TypeConstraint(
-                      DeclarationType(declarations(id)),
-                      ExpressionType(right)
+                      ExpressionType(right),
+                      DeclarationType(declarations(id))
                     )
                   )
                 case IndirectWrite(Deref(pointer, loc)) =>
