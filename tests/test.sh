@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+export LANG=en_US.UTF-8
+
 CURRENT_DIR="$(pwd)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
 cd "$SCRIPT_DIR" || exit
@@ -10,6 +12,12 @@ EXPECTED_DIR="$SCRIPT_DIR/expected"
 BOOTSTRAP=0
 FILTER=""
 DIFF="diff"
+
+# Check if running in an interactive shell
+INTERACTIVE=0
+if [ -t 0 ]; then
+  INTERACTIVE=1
+fi
 
 if [ -t 1 ]; then
   if command -v delta >/dev/null; then
@@ -53,32 +61,38 @@ check() {
   fi
 
   if [[ -n "$failed" ]]; then
-    echo
-    while true; do
-      read -sn1 -p "Action: (a) accept, (r) reject, (s) skip, (q) quit" ans
+    # In non-interactive mode (like CI), count as failed and continue
+    if [[ $INTERACTIVE -eq 0 ]]; then
+      FAILED=$((FAILED + 1))
+    else
+      # Interactive mode: prompt for action
       echo
-      case "$ans" in
-      a)
-        echo "Updating '$expected' with '$actual'"
-        cp "$actual" "$expected"
-        break
-        ;;
-      r)
-        FAILED=$((FAILED + 1))
-        break
-        ;;
-      s)
-        SKIP=$((SKIP + 1))
-        break
-        ;;
-      q)
-        exit 1
-        ;;
-      *)
-        continue
-        ;;
-      esac
-    done
+      while true; do
+        read -sn1 -p "Action: (a) accept, (r) reject, (s) skip, (q) quit" ans
+        echo
+        case "$ans" in
+        a)
+          echo "Updating '$expected' with '$actual'"
+          cp "$actual" "$expected"
+          break
+          ;;
+        r)
+          FAILED=$((FAILED + 1))
+          break
+          ;;
+        s)
+          SKIP=$((SKIP + 1))
+          break
+          ;;
+        q)
+          exit 1
+          ;;
+        *)
+          continue
+          ;;
+        esac
+      done
+    fi
   else
     echo "** OK: $name"
     OK=$((OK + 1))
@@ -149,7 +163,7 @@ suite_task_1() {
     while IFS= read -r line; do
       [[ $line == "//"* ]] || break
       header_lines+=("$line")
-    done < "$file"
+    done <"$file"
 
     for header in "${header_lines[@]}"; do
       if [[ $header == "// args: "* ]]; then
@@ -162,6 +176,12 @@ suite_task_1() {
     done
 
     test_file "$file" run "$stdin_input" "${args[@]}"
+  done
+}
+
+suite_task_2() {
+  for file in $(find "$SUITES_DIR/task-2" -name '*.uc' | sort); do
+    test_file "$file" type "$stdin_input"
   done
 }
 
