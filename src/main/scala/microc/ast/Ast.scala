@@ -1,5 +1,13 @@
 package microc.ast
 
+import cats.{Order, Traverse}
+import microc.ast
+
+given Order[Loc] = Order.by(l => (l.line, l.col))
+given Order[Expr] = Order.by(_.loc)
+given Order[Decl] = Order.by(_.loc)
+
+
 trait Loc extends Ordered[Loc]:
   def line: Int
   def col: Int
