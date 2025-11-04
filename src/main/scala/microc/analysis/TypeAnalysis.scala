@@ -88,7 +88,13 @@ def traverseAstWithState[S, A](
   yield ()
 
 /** Given union-ed disjoint sets computes the types */
-def getTypes(sets: DisjointSets[Type]): Types = ???
+def getTypes(sets: DisjointSets[Type]): Types =
+  val disjoints = sets.toSets._2
+  val declarationTypes: Iterable[DeclarationType] =
+    disjoints.toScalaMap.values.flatMap(_.toList).collect {
+      case t: DeclarationType => t
+    }
+  Map.from(declarationTypes.map(t => t -> sets.find(t)._2.get))
 
 // 0. Do SemanticAnalysis to get Identifier->Decl
 // 1. Add singular terms - int
