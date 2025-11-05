@@ -5,9 +5,14 @@ import cats.collections.DisjointSets
 import cats.data.State
 import cats.syntax.all.*
 import microc.analysis.Type.*
-import microc.ast
+import microc.{ProgramException, ast}
 import microc.ast.*
 import microc.ast.given
+import ast.BinaryOperator.*
+import cats.collections.DisjointSets.*
+import microc.analysis.UnificationError.ArityError
+
+import scala.annotation.tailrec
 
 /** The result of the type analysis */
 type Types = Map[DeclarationType, Type]
@@ -16,6 +21,8 @@ type AnalysisState = State[DisjointSets[Type], Unit]
 
 /** ⟦left⟧ == ⟦right⟧ */
 case class TypeConstraint(left: Type, right: Type)
+
+object DeclarationConstraint {}
 
 enum Type:
   /** Fresh type variable - differentiated by loc where they are from */
@@ -50,9 +57,9 @@ enum Type:
           case FunDecl(name, params, block, loc) =>
             s"$name(${params.map(_.name).mkString(",")}{...}:$loc"
 
-enum UnificationError:
+enum UnificationError extends Throwable:
   case ConstructorError
-  case ArityError
+  case ArityError(left: Type, right: Type, leftArity: Int, rightArity: Int)
 
 /** Generates constraints and does unification in the State */
 def unifyNode(node: AstNode, declarations: Declarations): AnalysisState =
@@ -61,9 +68,32 @@ def unifyNode(node: AstNode, declarations: Declarations): AnalysisState =
 
 /** Unifies new type constraints in the State */
 def unifyConstraint(
-  constraints: TypeConstraint,
+  constraint: TypeConstraint,
   declarations: Declarations
-): AnalysisState = ???
+): AnalysisState =
+  for
+    left: Type <- find(constraint.left).map(_.get)
+    right: Type <- find(constraint.right).map(_.get)
+
+    _ <-
+      if left == right then State.pure(())
+      else
+        (left, right) match
+
+          // if τ r1 and τ r2 are proper types with same type constructor
+          case (Type.Int, Type.Int) =>
+            State.pure(())
+          case (PointerType(l), PointerType(r)) =>
+            union(left, right)
+            unifyConstraint(TypeConstraint(l, r), declarations)
+          case (FunctionType(lArgs, lRet), FunctionType(rArgs, rRet)) =>
+            if lArgs.size == rArgs.size then
+              State.pure(throw ArityError(left, right, lArgs.size, rArgs.size))
+            else
+              union(left, right)
+              for (lArg, rArg) <- lArgs.zip(rArgs)
+              yield unifyConstraint(TypeConstraint(lArg, rArg), declarations)
+  yield ()
 
 def typeAnalysis(program: Program, declarations: Declarations): Types =
   val sets = traverseAstWithState(program, unifyNode(_, declarations))
@@ -109,21 +139,23 @@ def constraints(
     case expr: Expr =>
       expr match
         case ast.Null(loc) =>
-          // null: ⟦null⟧ = ↑ α^2 ... where a^2 is a fresh type variable
-          List(TypeConstraint(ExpressionType(expr), TypeVariable(loc)))
-        case ast.Number(value, loc) => Nil
-        case Identifier(name, loc)  => Nil
+          // null: ⟦null⟧ = ↑α^2 ... where a^2 is a fresh type variable
+          List(
+            TypeConstraint(ExpressionType(expr), PointerType(TypeVariable(loc)))
+          )
+        case ast.Number(value, loc) =>
+          // I: [[I]] = int
+          List(TypeConstraint(ExpressionType(expr), Type.Int))
+        case Identifier(name, loc) => Nil
         case BinaryOp(operator, left, right, loc) =>
           operator match
-            case ast.BinaryOperator.== =>
+            case BinaryOperator.== =>
               // E_1 == E_2: ⟦E_1⟧ = ⟦E_2⟧ ∧ ⟦E_1 == E_2⟧ = int
               List(
                 TypeConstraint(ExpressionType(expr), Type.Int),
                 TypeConstraint(ExpressionType(left), ExpressionType(right))
               )
-            case ast.BinaryOperator.+ | ast.BinaryOperator.- |
-                ast.BinaryOperator.* | ast.BinaryOperator./ |
-                ast.BinaryOperator.> =>
+            case + | - | * | / | > =>
               // E1 op E_2: ⟦E_1⟧ = ⟦E_2⟧ = ⟦E_1 op E_2⟧ = int
               List(
                 TypeConstraint(ExpressionType(expr), Type.Int),
@@ -178,8 +210,8 @@ def constraints(
                   // X = E: ⟦X⟧ = ⟦E⟧
                   List(
                     TypeConstraint(
-                      ExpressionType(right),
-                      DeclarationType(declarations(id))
+                      DeclarationType(declarations(id)),
+                      ExpressionType(right)
                     )
                   )
                 case IndirectWrite(Deref(pointer, loc)) =>
@@ -247,6 +279,7 @@ given Order[Type] = new Order[Type]:
     case Type.ExpressionType(_)  => 4
     case Type.DeclarationType(_) => 5
 
+  @tailrec
   def compare(x: Type, y: Type): Int =
     // 2. Compare the tags first
     val tagCompare = tag(x).compare(tag(y))
