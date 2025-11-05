@@ -12,7 +12,7 @@ trait Loc extends Ordered[Loc]:
   def line: Int
   def col: Int
 
-  override def toString: String = s"$line:$col"
+  override def toString: String = s"[$line:$col]"
 
 /**
  * A source code location of an AST node.
@@ -23,7 +23,7 @@ trait Loc extends Ordered[Loc]:
  *   The column number.
  */
 case class CodeLoc(line: Int, col: Int) extends Loc:
-  override def toString: String = s"$line:$col"
+  override def toString: String = s"[$line:$col]"
 
   override def compare(that: Loc): Int =
     val d = this.line - that.line

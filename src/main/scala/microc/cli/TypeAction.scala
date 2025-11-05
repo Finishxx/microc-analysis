@@ -29,14 +29,15 @@ class TypeAction(
       val types = typeAnalysis(program, declarations)
 
       types match {
-        case Left(value) => ???
+        case Left(value) =>
+          ???
         case Right(types) =>
           types.foreach((decl, `type`) =>
-            s"${decl.prettyPrint} = ${`type`.prettyPrint}"
+            println(s"${decl.prettyPrint} = ${`type`.prettyPrint}")
           )
       }
 
-      
+
       0
     catch
       case e: ProgramException =>

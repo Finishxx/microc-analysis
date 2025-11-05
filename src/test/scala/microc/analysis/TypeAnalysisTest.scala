@@ -1,16 +1,19 @@
 package microc.analysis
 
 import microc.analysis.Type.{DeclarationType, FunctionType, PointerType}
-import microc.ast.{CodeLoc, Identifier, Null, Program}
-import microc.cli.Reporter
-import microc.{ast, parser}
+import microc.ast.Program
 import microc.parser.LLParser
-import microc.util.logger.{ConsoleLogger, Debug, NoopLogger}
-import org.scalatest.matchers.should.Matchers
+import microc.{ast, parser}
 import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.matchers.should.Matchers
 
 class TypeAnalysisTest extends AnyFreeSpec with Matchers:
 
+  // ⟦f(x[1:4],g[1:7]){...}:[1:2]⟧ = µt3.(t2,t3) -> t1
+  // ⟦x[1:4]⟧ = t2
+  // ⟦g[1:7]⟧ = (t2,µt3.(t2,t3) -> t1) -> t1
+  //
+  // exit: 0
   val funrecSource: String =
     """
       |f(x, g) {
@@ -70,6 +73,10 @@ class TypeAnalysisTest extends AnyFreeSpec with Matchers:
         )
       )
     }
+    
+    "funrec" in {
+      
+    }
   }
 
   "unification" - {}
@@ -78,9 +85,9 @@ class TypeAnalysisTest extends AnyFreeSpec with Matchers:
 
   "printing" - {}
 
+  case class File(content: String, program: Program, declarations: Declarations)
   def toFile(source: String): File =
     val parser = new LLParser
     val program = parser.parseProgram(source)
     val declarations = new SemanticAnalysis().analyze(program)
     File(source, program, declarations)
-  case class File(content: String, program: Program, declarations: Declarations)
