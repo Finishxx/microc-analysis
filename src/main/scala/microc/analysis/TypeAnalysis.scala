@@ -2,7 +2,7 @@ package microc.analysis
 
 import cats.Order
 import cats.collections.DisjointSets
-import cats.data.State
+import cats.data.{EitherT, State}
 import cats.syntax.all.*
 import microc.analysis.Type.*
 import microc.{ProgramException, ast}
@@ -10,14 +10,17 @@ import microc.ast.*
 import microc.ast.given
 import ast.BinaryOperator.*
 import cats.collections.DisjointSets.*
-import microc.analysis.UnificationError.ArityError
+import microc.analysis.UnificationError.{ArityError, ConstructorError}
 
 import scala.annotation.tailrec
 
 /** The result of the type analysis */
 type Types = Map[DeclarationType, Type]
 
-type AnalysisState = State[DisjointSets[Type], Unit]
+type AnalysisState[A] = State[DisjointSets[Type], A]
+
+/** We fast-fail using [[UnificationError]], else accumulate DisjointSets */
+type Unification = EitherT[AnalysisState, UnificationError, Unit]
 
 /** ⟦left⟧ == ⟦right⟧ */
 case class TypeConstraint(left: Type, right: Type)
@@ -57,59 +60,91 @@ enum Type:
           case FunDecl(name, params, block, loc) =>
             s"$name(${params.map(_.name).mkString(",")}{...}:$loc"
 
-enum UnificationError extends Throwable:
-  case ConstructorError
+enum UnificationError:
+  case ConstructorError(left: Type, right: Type)
   case ArityError(left: Type, right: Type, leftArity: Int, rightArity: Int)
 
 /** Generates constraints and does unification in the State */
-def unifyNode(node: AstNode, declarations: Declarations): AnalysisState =
+def unifyNode(node: AstNode, declarations: Declarations): Unification =
   val typeConstraints = constraints(node, declarations)
-  typeConstraints.traverseVoid(unifyConstraint(_, declarations))
+  typeConstraints.traverseVoid(unifyConstraint)
 
 /** Unifies new type constraints in the State */
 def unifyConstraint(
-  constraint: TypeConstraint,
-  declarations: Declarations
-): AnalysisState =
+  constraint: TypeConstraint
+): Unification =
   for
-    left: Type <- find(constraint.left).map(_.get)
-    right: Type <- find(constraint.right).map(_.get)
+    left: Type <- EitherT.right(find(constraint.left).map(_.get))
+    right: Type <- EitherT.right(find(constraint.right).map(_.get))
 
     _ <-
-      if left == right then State.pure(())
+      if left == right then EitherT.right(State.pure(()))
       else
         (left, right) match
 
-          // if τ r1 and τ r2 are proper types with same type constructor
+          // Look for type variables
+          // Always unify variable under concrete type
+          case (_: TypeVariable, _) | (_: ExpressionType, _) |
+              (_: DeclarationType, _) =>
+            EitherT.right(union(left, right).void)
+          case (_, _: TypeVariable) | (_, _: ExpressionType) |
+              (_, _: DeclarationType) =>
+            EitherT.right(union(right, left).void)
+
+          // Both types are concrete!
           case (Type.Int, Type.Int) =>
-            State.pure(())
+            EitherT.right(union(left, right).void)
+
           case (PointerType(l), PointerType(r)) =>
-            union(left, right)
-            unifyConstraint(TypeConstraint(l, r), declarations)
+            for
+              _ <- EitherT.right(union(left, right).void)
+              _ <- unifyConstraint(TypeConstraint(l, r))
+            yield ()
+
           case (FunctionType(lArgs, lRet), FunctionType(rArgs, rRet)) =>
-            if lArgs.size == rArgs.size then
-              State.pure(throw ArityError(left, right, lArgs.size, rArgs.size))
+            if lArgs.size != rArgs.size then
+              EitherT.leftT[AnalysisState, Unit](
+                ArityError(left, right, lArgs.size, rArgs.size)
+              )
             else
-              union(left, right)
-              for (lArg, rArg) <- lArgs.zip(rArgs)
-              yield unifyConstraint(TypeConstraint(lArg, rArg), declarations)
+              EitherT.right(union(left, right).void)
+              for
+                _ <- EitherT.right(union(left, right).void)
+                _ <- (lArgs zip rArgs).traverseVoid { case (a1, a2) =>
+                  unifyConstraint(TypeConstraint(a1, a2))
+                }
+                _ <- unifyConstraint(TypeConstraint(lRet, rRet))
+              yield ()
+
+          case _ =>
+            EitherT.leftT[AnalysisState, Unit](ConstructorError(left, right))
   yield ()
 
 def typeAnalysis(program: Program, declarations: Declarations): Types =
-  val sets = traverseAstWithState(program, unifyNode(_, declarations))
-    .run(DisjointSets(Type.Int))
-    .value
-    ._1
-  getTypes(sets)
+  val computation = traverseAstWithState(program, unifyNode(_, declarations))
+  val initialState = DisjointSets(Type.Int)
+
+  val (finalSets, result) = computation.value.run(initialState).value
+
+  // Reading the solution after all constraints have been processed is then easy.
+  // For each program variable or expression that has an associated type variable,
+  // simply invoke Find to find the canonical representative of its equivalence class.
+  // If the canonical representative has sub-terms (for example, in the term τ we say
+  // that τ is a sub-term), find the solution recursively for each sub-term. The only
+  // complication arises if this recursion through the sub-terms leads to an infinite
+  // type, in which case we introduce a μ term accordingly.
+  result match
+    case Left(error) => ???
+    case Right(_)    => getTypes(finalSets) // TODO: Maybe have Either here
 
 /**
  * A generic, pre-order AST traversal function that applies a stateful action
  * [[f]] at each node.
  */
-def traverseAstWithState[S, A](
+def traverseAstWithState(
   node: AstNode,
-  f: AstNode => State[S, A]
-): State[S, Unit] =
+  f: AstNode => Unification
+): Unification =
   for
     _ <- f(node) // Traverse this node
     _ <- node.children.toList // Traverse children
