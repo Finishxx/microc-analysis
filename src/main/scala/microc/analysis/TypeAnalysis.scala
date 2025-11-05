@@ -41,19 +41,28 @@ enum Type:
   /** Function name, parameter, local variable */
   case DeclarationType(declaration: ast.Decl)
 
+  /** Recursive type */
+  case RecursiveType(recursive: Type)
+
   def prettyPrint: String =
     this match
-      case Type.TypeVariable(from) => s"α$from"
-      case Type.Int                => "int"
-      case Type.PointerType(to)    => s"↑${to.prettyPrint}"
-      case Type.FunctionType(args, ret) =>
+      case TypeVariable(from) => s"α$from"
+      case Int                => "int"
+      case PointerType(to)    => s"↑${to.prettyPrint}"
+      case FunctionType(args, ret) =>
         s"(${args.map(_.prettyPrint).mkString(",")}) -> ${ret.prettyPrint}"
-      case Type.ExpressionType(expr) => s"⟦$expr⟧"
-      case Type.DeclarationType(declaration) =>
+      case ExpressionType(expr) => s"⟦$expr⟧"
+      case DeclarationType(declaration) =>
         declaration match
           case IdentifierDecl(name, loc) => s"⟦$name$loc⟧"
           case FunDecl(name, params, block, loc) =>
             s"⟦$name(${params.map(_.name).mkString(",")}){...}:$loc⟧"
+      case RecursiveType(recursive) => s"Rec(${recursive.prettyPrint})"
+
+def expressionType(expr: ast.Expr, declarations: Declarations): Type =
+  expr match
+    case id @ Identifier(_, _) => DeclarationType(declarations(id))
+    case _                     => ExpressionType(expr)
 
 enum UnificationError:
   case ConstructorError(left: Type, right: Type)
@@ -177,29 +186,30 @@ def reifyType(
   previous: List[Type],
   union: UnionFind[Type]
 ): Type =
-  if previous.contains(current) then throw Exception("We cycling")
-  val nextPrevious = current :: previous
-  current match
-    case Int => current
-    case TypeVariable(from) =>
-      reifyType(union.find(current)._2.get, nextPrevious, union)
-    case ExpressionType(expr) =>
-      reifyType(union.find(current)._2.get, nextPrevious, union)
-    case PointerType(to) =>
-      PointerType(reifyType(to, nextPrevious, union))
-    case FunctionType(args, ret) =>
-      FunctionType(
-        args.map(reifyType(_, nextPrevious, union)),
-        reifyType(ret, nextPrevious, union)
-      )
-    case DeclarationType(declaration) =>
-      reifyType(union.find(current)._2.get, nextPrevious, union)
+  previous.find(_ == current) match
+    case None =>
+      val nextPrevious = current :: previous
+      current match
+        case Int => current
+        case TypeVariable(from) =>
+          reifyType(union.find(current)._2.get, nextPrevious, union)
+        case ExpressionType(expr) =>
+          reifyType(union.find(current)._2.get, nextPrevious, union)
+        case PointerType(to) =>
+          PointerType(reifyType(to, nextPrevious, union))
+        case FunctionType(args, ret) =>
+          FunctionType(
+            args.map(reifyType(_, nextPrevious, union)),
+            reifyType(ret, nextPrevious, union)
+          )
+        case DeclarationType(declaration) =>
+          reifyType(union.find(current)._2.get, nextPrevious, union)
+        case microc.analysis.Type.RecursiveType(_) => ???
+    case Some(cycle) => RecursiveType(cycle)
 
-// 0. Do SemanticAnalysis to get Identifier->Decl
-// 1. Add singular terms - int
-// 2. Go through the AST and do the unification
-
-/** Generates the constraints for the particular node -> doesn't walk tree! */
+/**
+ * Generates the constraints for the particular node -> doesn't walk the tree!
+ */
 def constraints(
   node: AstNode,
   declarations: Declarations
@@ -221,21 +231,21 @@ def constraints(
             case BinaryOperator.== =>
               // E_1 == E_2: ⟦E_1⟧ = ⟦E_2⟧ ∧ ⟦E_1 == E_2⟧ = int
               List(
-                TypeConstraint(ExpressionType(expr), Type.Int),
-                TypeConstraint(ExpressionType(left), ExpressionType(right))
+                TypeConstraint(expressionType(expr, declarations), Type.Int),
+                TypeConstraint(expressionType(left, declarations), ExpressionType(right))
               )
             case + | - | * | / | > =>
               // E1 op E_2: ⟦E_1⟧ = ⟦E_2⟧ = ⟦E_1 op E_2⟧ = int
               List(
-                TypeConstraint(ExpressionType(expr), Type.Int),
-                TypeConstraint(ExpressionType(left), Type.Int),
-                TypeConstraint(ExpressionType(right), Type.Int)
+                TypeConstraint(expressionType(expr, declarations), Type.Int),
+                TypeConstraint(expressionType(left, declarations), Type.Int),
+                TypeConstraint(expressionType(right, declarations), Type.Int)
               )
         case CallFuncExpr(targetFun, args, loc) =>
           // E(E_1, ..., E_n): ⟦E⟧ = (⟦E_1⟧, ..., ⟦E_n⟧) -> ⟦E(E_1, ..., E_n)⟧
           List(
             TypeConstraint(
-              ExpressionType(targetFun),
+              expressionType(targetFun, declarations),
               FunctionType(args.map(ExpressionType.apply), ExpressionType(expr))
             )
           )
@@ -310,7 +320,8 @@ def constraints(
         case VarStmt(decls, loc)   => Nil
     case decl: Decl =>
       decl match
-        case IdentifierDecl(name, loc)         => Nil
+        case IdentifierDecl(name, loc) =>
+          List(TypeConstraint(DeclarationType(decl), DeclarationType(decl)))
         case FunDecl(name, params, block, loc) =>
           // X(X1,…,Xn){ … return E;}: ⟦X⟧ = (⟦X1⟧,…,⟦Xn⟧) → ⟦E⟧
           val paramTypes = params.map(DeclarationType.apply)
@@ -322,8 +333,10 @@ def constraints(
                 paramTypes,
                 retType
               )
+            ) :: params.map(decl =>
+              TypeConstraint(DeclarationType(decl), DeclarationType(decl))
             )
-          if name != "main" then List(genericConstraint)
+          if name != "main" then genericConstraint
           else
             // main(X1,…,Xn) {… return E;}: ⟦X1⟧ = … = ⟦Xn⟧ = ⟦E⟧ = int
             val equals = paramTypes :+ retType :+ Type.Int
@@ -332,7 +345,7 @@ def constraints(
               (y, idxY) <- equals.zipWithIndex
               if idxX < idxY
             yield (x, y)
-            genericConstraint :: pairs.map(TypeConstraint.apply)
+            genericConstraint ++ pairs.map(TypeConstraint.apply)
     case RecordField(name, expr, loc) =>
       ??? // TODO: Later when we decide to do records
     case Program(funs, loc) => Nil
