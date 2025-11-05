@@ -28,10 +28,15 @@ class TypeAction(
       val declarations = new SemanticAnalysis().analyze(program)
       val types = typeAnalysis(program, declarations)
 
-      // TODO: Maybe check that each declaration has a type?
-      types.foreach((decl, `type`) =>
-        s"${decl.prettyPrint} = ${`type`.prettyPrint}"
-      )
+      types match {
+        case Left(value) => ???
+        case Right(types) =>
+          types.foreach((decl, `type`) =>
+            s"${decl.prettyPrint} = ${`type`.prettyPrint}"
+          )
+      }
+
+      
       0
     catch
       case e: ProgramException =>

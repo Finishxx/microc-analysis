@@ -1,7 +1,6 @@
 package microc.analysis
 
 import cats.Order
-import microc.analysis.UnionFind
 import microc.analysis.UnionFind.*
 import cats.data.{EitherT, State}
 import cats.syntax.all.*
@@ -73,8 +72,8 @@ def unifyConstraint(
   constraint: TypeConstraint
 ): Unification =
   for
-    left: Type <- EitherT.right(find(constraint.left).map(_.get))
-    right: Type <- EitherT.right(find(constraint.right).map(_.get))
+    left: Type <- EitherT.right(insertFind(constraint.left).map(_.get))
+    right: Type <- EitherT.right(insertFind(constraint.right).map(_.get))
 
     _ <-
       if left == right then EitherT.right(State.pure(()))
@@ -119,22 +118,18 @@ def unifyConstraint(
             EitherT.leftT[AnalysisState, Unit](ConstructorError(left, right))
   yield ()
 
-def typeAnalysis(program: Program, declarations: Declarations): Types =
+def typeAnalysis(
+  program: Program,
+  declarations: Declarations
+): Either[UnificationError, Types] =
   val computation = traverseAstWithState(program, unifyNode(_, declarations))
   val initialState = UnionFind(Type.Int)
 
   val (finalSets, result) = computation.value.run(initialState).value
-
-  // Reading the solution after all constraints have been processed is then easy.
-  // For each program variable or expression that has an associated type variable,
-  // simply invoke Find to find the canonical representative of its equivalence class.
-  // If the canonical representative has sub-terms (for example, in the term τ we say
-  // that τ is a sub-term), find the solution recursively for each sub-term. The only
-  // complication arises if this recursion through the sub-terms leads to an infinite
-  // type, in which case we introduce a μ term accordingly.
+  
   result match
-    case Left(error) => ???
-    case Right(_)    => getTypes(finalSets) // TODO: Maybe have Either here
+    case Left(e)  => Left(e)
+    case Right(_) => Right(getTypes(finalSets))
 
 /**
  * A generic, pre-order AST traversal function that applies a stateful action
@@ -153,10 +148,17 @@ def traverseAstWithState(
 
 /** Given union-ed disjoint sets computes the types */
 def getTypes(sets: UnionFind[Type]): Types =
+  // Reading the solution after all constraints have been processed is then easy.
+  // For each program variable or expression that has an associated type variable,
+  // simply invoke Find to find the canonical representative of its equivalence class.
+  // If the canonical representative has sub-terms (for example, in the term τ we say
+  // that τ is a sub-term), find the solution recursively for each sub-term. The only
+  // complication arises if this recursion through the sub-terms leads to an infinite
+  // type, in which case we introduce a μ term accordingly.
   val disjoints = sets.toSets._2
   val declarationTypes: Iterable[DeclarationType] =
-    disjoints.values.flatMap(_.toList).collect {
-      case t: DeclarationType => t
+    disjoints.values.flatMap(_.toList).collect { case t: DeclarationType =>
+      t
     }
   Map.from(declarationTypes.map(t => t -> sets.find(t)._2.get))
 

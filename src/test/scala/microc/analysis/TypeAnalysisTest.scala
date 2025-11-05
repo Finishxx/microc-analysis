@@ -44,10 +44,12 @@ class TypeAnalysisTest extends AnyFreeSpec with Matchers:
   "type analysis" - {
     "basic" in {
       typeAnalysis(basic.program, basic.declarations) should be(
-        Map(
-          DeclarationType(basic.program.funs.head) -> FunctionType(
-            Nil,
-            Type.Int
+        Right(
+          Map(
+            DeclarationType(basic.program.funs.head) -> FunctionType(
+              Nil,
+              Type.Int
+            )
           )
         )
       )
@@ -55,14 +57,16 @@ class TypeAnalysisTest extends AnyFreeSpec with Matchers:
 
     "deref" in {
       typeAnalysis(deref.program, deref.declarations) should be(
-        Map(
-          DeclarationType(deref.program.funs.head) -> FunctionType(
-            Nil,
-            Type.Int
-          ),
-          DeclarationType(
-            deref.program.funs.head.block.vars.head.decls.head
-          ) -> PointerType(Type.Int)
+        Right(
+          Map(
+            DeclarationType(deref.program.funs.head) -> FunctionType(
+              Nil,
+              Type.Int
+            ),
+            DeclarationType(
+              deref.program.funs.head.block.vars.head.decls.head
+            ) -> PointerType(Type.Int)
+          )
         )
       )
     }

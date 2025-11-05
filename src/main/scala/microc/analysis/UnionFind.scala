@@ -39,6 +39,7 @@ case class UnionFind[T] private (private val entries: Map[T, T]):
     }.runA(this).value
     result.getOrElse(this) -> result.isDefined
 
+  /** Labels -> Sets */
   def toSets: (UnionFind[T], Map[T, Set[T]]) =
     entries.foldLeft((this, Map[T, Set[T]]())) { case ((dsets, acc), (k, _)) =>
       val (newSt, Some(label)) = dsets.find(k)
@@ -55,12 +56,14 @@ trait UnionFindStates:
   def find[T](v: T): State[UnionFind[T], Option[T]] =
     State[UnionFind[T], Option[T]](disjointSets => disjointSets.find(v))
 
+  def insertFind[T](v: T): State[UnionFind[T], Option[T]] =
+    State[UnionFind[T], Option[T]](disjointSets => (disjointSets + v).find(v))
+
   def union[T](a: T, b: T): State[UnionFind[T], Boolean] =
     State[UnionFind[T], Boolean](disjointSets => disjointSets.union(a, b))
 
   def toSets[T]: State[UnionFind[T], Map[T, Set[T]]] =
     State[UnionFind[T], Map[T, Set[T]]](disjointSets => disjointSets.toSets)
-
 
 object Main:
   /**
