@@ -144,10 +144,10 @@ class SemanticAnalysis:
 
       case expr: Expr =>
         expr match
-          case Null(loc)          => State.pure(ok)
-          case Number(value, loc) => State.pure(ok)
-          case Input(loc)         => State.pure(ok)
-          case Alloc(expr, loc)   => analyzeNode(expr)
+          case Null(loc)           => State.pure(ok)
+          case Number(value, loc)  => State.pure(ok)
+          case Input(loc)          => State.pure(ok)
+          case Alloc(expr, loc)    => analyzeNode(expr)
           case Deref(pointer, loc) =>
             /*pointer match
                case Identifier(name, loc) =>
@@ -163,7 +163,7 @@ class SemanticAnalysis:
                   )
                   s <- analyzeNode(pointer)
                 yield errs |+| s*/
-              analyzeNode(pointer)
+            analyzeNode(pointer)
 
           case FieldAccess(record, field, loc) => analyzeNode(record)
 
@@ -188,14 +188,15 @@ class SemanticAnalysis:
             yield targetRes |+| argRes
 
           case VarRef(id, loc) =>
-            for env <- State.get
-            yield
-              env.get(id.name) match {
+            for
+              identifier <- analyzeNode(id)
+              env <- State.get
+            yield identifier |+|
+              (env.get(id.name) match
                 case Some(_: FunDecl) => err.functionDeref(loc)
-                case Some(_) => ok
+                case Some(_)          => ok
                 case None => err.undeclaredIdentifier(id.name, expr.loc)
-              }
-              
+              )
 
           case Record(fields, loc) =>
             // "duplicate field name 'a'"
@@ -382,10 +383,7 @@ class SemanticAnalysis:
       )
 
     def functionDeref(loc: Loc): ErrType =
-      invalid(            "cannot take an address of a function",
-            loc
-          
-      )
+      invalid("cannot take an address of a function", loc)
 
     def cannotAssignToAFunction(location: Loc): ErrType =
       invalid("cannot assign to a function", location)

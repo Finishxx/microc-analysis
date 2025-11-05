@@ -46,7 +46,7 @@ enum Type:
 
   def prettyPrint: String =
     this match
-      case TypeVariable(from) => s"α$from"
+      case TypeVariable(from) => s"TypeVar<$from>"
       case Int                => "int"
       case PointerType(to)    => s"↑${to.prettyPrint}"
       case FunctionType(args, ret) =>
@@ -57,25 +57,27 @@ enum Type:
           case IdentifierDecl(name, loc) => s"⟦$name$loc⟧"
           case FunDecl(name, params, block, loc) =>
             s"⟦$name(${params.map(_.name).mkString(",")}){...}:$loc⟧"
-      case RecursiveType(recursive) => s"Rec(${recursive.prettyPrint})"
-
-def expressionType(expr: ast.Expr, declarations: Declarations): Type =
-  expr match
-    case id @ Identifier(_, _) => DeclarationType(declarations(id))
-    case _                     => ExpressionType(expr)
+      case RecursiveType(recursive) => s"RecVar<${recursive.prettyPrint}>"
 
 enum UnificationError:
-  case ConstructorError(left: Type, right: Type)
-  case ArityError(left: Type, right: Type, leftArity: Int, rightArity: Int)
+  case ConstructorError(left: Type, right: Type, original: TypeConstraint)
+  case ArityError(
+    left: Type,
+    right: Type,
+    leftArity: Int,
+    rightArity: Int,
+    original: TypeConstraint
+  )
 
 /** Generates constraints and does unification in the State */
 def unifyNode(node: AstNode, declarations: Declarations): Unification =
   val typeConstraints = constraints(node, declarations)
-  typeConstraints.traverseVoid(unifyConstraint)
+  typeConstraints.traverseVoid(c => unifyConstraint(c, c))
 
 /** Unifies new type constraints in the State */
 def unifyConstraint(
-  constraint: TypeConstraint
+  constraint: TypeConstraint,
+  original: TypeConstraint
 ): Unification =
   for
     left: Type <- EitherT.right(insertFind(constraint.left).map(_.get))
@@ -102,26 +104,28 @@ def unifyConstraint(
           case (PointerType(l), PointerType(r)) =>
             for
               _ <- EitherT.right(union(left, right).void)
-              _ <- unifyConstraint(TypeConstraint(l, r))
+              _ <- unifyConstraint(TypeConstraint(l, r), original)
             yield ()
 
           case (FunctionType(lArgs, lRet), FunctionType(rArgs, rRet)) =>
             if lArgs.size != rArgs.size then
               EitherT.leftT[AnalysisState, Unit](
-                ArityError(left, right, lArgs.size, rArgs.size)
+                ArityError(left, right, lArgs.size, rArgs.size, original)
               )
             else
               EitherT.right(union(left, right).void)
               for
                 _ <- EitherT.right(union(left, right).void)
                 _ <- (lArgs zip rArgs).traverseVoid { case (a1, a2) =>
-                  unifyConstraint(TypeConstraint(a1, a2))
+                  unifyConstraint(TypeConstraint(a1, a2), original)
                 }
-                _ <- unifyConstraint(TypeConstraint(lRet, rRet))
+                _ <- unifyConstraint(TypeConstraint(lRet, rRet), original)
               yield ()
 
           case _ =>
-            EitherT.leftT[AnalysisState, Unit](ConstructorError(left, right))
+            EitherT.leftT[AnalysisState, Unit](
+              ConstructorError(left, right, original)
+            )
   yield ()
 
 def typeAnalysis(
@@ -190,9 +194,8 @@ def reifyType(
     case None =>
       val nextPrevious = current :: previous
       current match
-        case Int => current
-        case TypeVariable(from) =>
-          reifyType(union.find(current)._2.get, nextPrevious, union)
+        case Int                => current
+        case TypeVariable(from) => TypeVariable(from)
         case ExpressionType(expr) =>
           reifyType(union.find(current)._2.get, nextPrevious, union)
         case PointerType(to) =>
@@ -222,37 +225,43 @@ def constraints(
           List(
             TypeConstraint(ExpressionType(expr), PointerType(TypeVariable(loc)))
           )
-        case ast.Number(value, loc) =>
+        case ast.Number(_, _) =>
           // I: [[I]] = int
           List(TypeConstraint(ExpressionType(expr), Type.Int))
-        case Identifier(name, loc) => Nil
-        case BinaryOp(operator, left, right, loc) =>
+        case id @ Identifier(_, _) =>
+          List(
+            TypeConstraint(
+              DeclarationType(declarations(id)),
+              ExpressionType(expr)
+            )
+          )
+        case BinaryOp(operator, left, right, _) =>
           operator match
             case BinaryOperator.== =>
               // E_1 == E_2: ⟦E_1⟧ = ⟦E_2⟧ ∧ ⟦E_1 == E_2⟧ = int
               List(
-                TypeConstraint(expressionType(expr, declarations), Type.Int),
-                TypeConstraint(expressionType(left, declarations), ExpressionType(right))
+                TypeConstraint(ExpressionType(expr), Type.Int),
+                TypeConstraint(ExpressionType(left), ExpressionType(right))
               )
             case + | - | * | / | > =>
               // E1 op E_2: ⟦E_1⟧ = ⟦E_2⟧ = ⟦E_1 op E_2⟧ = int
               List(
-                TypeConstraint(expressionType(expr, declarations), Type.Int),
-                TypeConstraint(expressionType(left, declarations), Type.Int),
-                TypeConstraint(expressionType(right, declarations), Type.Int)
+                TypeConstraint(ExpressionType(expr), Type.Int),
+                TypeConstraint(ExpressionType(left), Type.Int),
+                TypeConstraint(ExpressionType(right), Type.Int)
               )
-        case CallFuncExpr(targetFun, args, loc) =>
+        case CallFuncExpr(targetFun, args, _) =>
           // E(E_1, ..., E_n): ⟦E⟧ = (⟦E_1⟧, ..., ⟦E_n⟧) -> ⟦E(E_1, ..., E_n)⟧
           List(
             TypeConstraint(
-              expressionType(targetFun, declarations),
+              ExpressionType(targetFun),
               FunctionType(args.map(ExpressionType.apply), ExpressionType(expr))
             )
           )
-        case Input(loc) =>
+        case Input(_) =>
           // input: ⟦input⟧ = int
           List(TypeConstraint(ExpressionType(expr), Type.Int))
-        case Alloc(what, loc) =>
+        case Alloc(what, _) =>
           // alloc E: ⟦alloc E⟧ = ↑⟦E⟧
           List(
             TypeConstraint(
@@ -260,7 +269,7 @@ def constraints(
               PointerType(ExpressionType(what))
             )
           )
-        case VarRef(id, loc) =>
+        case VarRef(id, _) =>
           // &X: ⟦&X⟧ = ↑⟦X⟧
           List(
             TypeConstraint(
@@ -268,22 +277,23 @@ def constraints(
               PointerType(DeclarationType(declarations(id)))
             )
           )
-        case Deref(pointer, loc) =>
+        case Deref(pointer, _) =>
           // *E: ⟦E⟧ = ↑⟦*E⟧
           List(
+            TypeConstraint(ExpressionType(expr), ExpressionType(expr)),
             TypeConstraint(
               ExpressionType(pointer),
               PointerType(ExpressionType(expr))
             )
           )
         // TODO: Get back to records later..
-        case ast.Record(fields, loc)         => ???
-        case FieldAccess(record, field, loc) => ???
+        case ast.Record(fields, _)         => ???
+        case FieldAccess(record, field, _) => ???
     case stmt: Stmt =>
       stmt match
         case block: StmtInNestedBlock =>
           block match
-            case AssignStmt(left, right, loc) =>
+            case AssignStmt(left, right, _) =>
               left match
                 case DirectWrite(id) =>
                   // X = E: ⟦X⟧ = ⟦E⟧
@@ -293,7 +303,7 @@ def constraints(
                       ExpressionType(right)
                     )
                   )
-                case IndirectWrite(Deref(pointer, loc)) =>
+                case IndirectWrite(Deref(pointer, _)) =>
                   // *E_1 = E_2: ⟦E_1⟧ = ↑⟦E_2⟧
                   List(
                     TypeConstraint(
@@ -302,27 +312,27 @@ def constraints(
                     )
                   )
                 // TODO: Come back to records later
-                case DirectFieldWrite(record, field, loc)  => ???
-                case IndirectFieldWrite(deref, field, loc) => ???
+                case DirectFieldWrite(record, field, _)  => ???
+                case IndirectFieldWrite(deref, field, _) => ???
                 case _ => throw Exception("Lol wot XDD")
-            case NestedBlockStmt(body, loc)                 => Nil
-            case IfStmt(guard, thenBranch, elseBranch, loc) =>
+            case NestedBlockStmt(_, _)  => Nil
+            case IfStmt(guard, _, _, _) =>
               // if (E) {S}: ⟦E⟧ = int
               List(TypeConstraint(ExpressionType(guard), Type.Int))
-            case WhileStmt(guard, block, loc) =>
+            case WhileStmt(guard, _, _) =>
               // while (E) {S}: ⟦E⟧ = int
               List(TypeConstraint(ExpressionType(guard), Type.Int))
-            case OutputStmt(what, loc) =>
+            case OutputStmt(what, _) =>
               // output E: ⟦E⟧ = int
               List(TypeConstraint(ExpressionType(what), Type.Int))
-        case block: Block          => Nil
-        case ReturnStmt(expr, loc) => Nil
-        case VarStmt(decls, loc)   => Nil
+        case block: Block     => Nil
+        case ReturnStmt(_, _) => Nil
+        case VarStmt(_, _)    => Nil
     case decl: Decl =>
       decl match
-        case IdentifierDecl(name, loc) =>
+        case IdentifierDecl(_, _) =>
           List(TypeConstraint(DeclarationType(decl), DeclarationType(decl)))
-        case FunDecl(name, params, block, loc) =>
+        case FunDecl(name, params, block, _) =>
           // X(X1,…,Xn){ … return E;}: ⟦X⟧ = (⟦X1⟧,…,⟦Xn⟧) → ⟦E⟧
           val paramTypes = params.map(DeclarationType.apply)
           val retType = ExpressionType(block.ret.expr)
@@ -346,6 +356,6 @@ def constraints(
               if idxX < idxY
             yield (x, y)
             genericConstraint ++ pairs.map(TypeConstraint.apply)
-    case RecordField(name, expr, loc) =>
+    case RecordField(name, expr, _) =>
       ??? // TODO: Later when we decide to do records
-    case Program(funs, loc) => Nil
+    case Program(_, _) => Nil
