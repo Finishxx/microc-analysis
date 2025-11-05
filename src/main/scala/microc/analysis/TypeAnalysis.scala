@@ -1,25 +1,24 @@
 package microc.analysis
 
 import cats.Order
-import cats.collections.DisjointSets
+import microc.analysis.UnionFind
+import microc.analysis.UnionFind.*
 import cats.data.{EitherT, State}
 import cats.syntax.all.*
 import microc.analysis.Type.*
-import microc.{ProgramException, ast}
-import microc.ast.*
-import microc.ast.given
-import ast.BinaryOperator.*
-import cats.collections.DisjointSets.*
 import microc.analysis.UnificationError.{ArityError, ConstructorError}
+import microc.ast
+import microc.ast.BinaryOperator.*
+import microc.ast.{*, given}
 
 import scala.annotation.tailrec
 
 /** The result of the type analysis */
 type Types = Map[DeclarationType, Type]
 
-type AnalysisState[A] = State[DisjointSets[Type], A]
+type AnalysisState[A] = State[UnionFind[Type], A]
 
-/** We fast-fail using [[UnificationError]], else accumulate DisjointSets */
+/** We fast-fail using [[UnificationError]], else accumulate UnionFind */
 type Unification = EitherT[AnalysisState, UnificationError, Unit]
 
 /** ⟦left⟧ == ⟦right⟧ */
@@ -122,7 +121,7 @@ def unifyConstraint(
 
 def typeAnalysis(program: Program, declarations: Declarations): Types =
   val computation = traverseAstWithState(program, unifyNode(_, declarations))
-  val initialState = DisjointSets(Type.Int)
+  val initialState = UnionFind(Type.Int)
 
   val (finalSets, result) = computation.value.run(initialState).value
 
@@ -153,10 +152,10 @@ def traverseAstWithState(
   yield ()
 
 /** Given union-ed disjoint sets computes the types */
-def getTypes(sets: DisjointSets[Type]): Types =
+def getTypes(sets: UnionFind[Type]): Types =
   val disjoints = sets.toSets._2
   val declarationTypes: Iterable[DeclarationType] =
-    disjoints.toScalaMap.values.flatMap(_.toList).collect {
+    disjoints.values.flatMap(_.toList).collect {
       case t: DeclarationType => t
     }
   Map.from(declarationTypes.map(t => t -> sets.find(t)._2.get))
